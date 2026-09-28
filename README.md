@@ -1,62 +1,62 @@
 # KChat — Khassoum Corporation
 
-Interface web privée et multi-utilisateur utilisant le moteur **Hermes Agent**. Le dépôt contient les sources de KChat, son interface, ses outils privés, son extension d’administration Hermes, ses adaptateurs média, les tests et les outils de préparation d’une installation sur un autre serveur.
+KChat is a private, multi-user web interface powered by **Hermes Agent**. This repository contains the application source, frontend, account-scoped tools, Hermes administration extension, media adapters, tests, and deployment tools for installation on another server.
 
-## Fonctions
+## Features
 
-- Inscription avec validation email de 10 minutes ; profil, mot de passe, récupération email ou WhatsApp vérifié.
-- Chat en continu, pièces jointes et glisser-déposer, historique privé, tableaux Markdown, statistiques et occupation du contexte.
-- Cinq thèmes, couleurs personnalisables, français/anglais/espagnol/allemand.
-- Bibliothèque de 500 Mo par compte, arborescence, OCR local Tesseract, recherche documentaire SQLite FTS5 sur les documents sélectionnés.
-- Mémoire et historique par compte ; navigateur Chromium et exécution de code dans des conteneurs isolés.
-- Images et vidéos par adaptateurs vers les services GPU locaux ; email, WhatsApp et publication de sites statiques par compte.
-- Sous-agents Hermes et tâches autonomes programmées, rappels, gestion par langage naturel.
-- Section **Comptes KChat** dans Hermes pour l’administrateur : liste, suppression des données et réinitialisation de mot de passe.
+- Sign-up with an email verification link valid for 10 minutes; profile and password management; account recovery by email or a verified WhatsApp number.
+- Streaming chat, attachments and drag-and-drop uploads, private conversation history, Markdown tables, usage statistics, and context utilization.
+- Five themes, customizable accent colors, and French, English, Spanish, and German interfaces.
+- A 500 MB document library per account, folder trees, local Tesseract OCR, and SQLite FTS5 retrieval over selected documents.
+- Account-scoped memory and history; Chromium browsing and code execution in isolated containers.
+- Image and video adapters for local GPU services; email, WhatsApp, and static website publishing for each account.
+- Hermes sub-agents, scheduled autonomous tasks, and reminders managed through natural-language requests.
+- A **KChat Accounts** section in Hermes (labeled **Comptes KChat**) for administrators to list accounts, delete their data, and initiate password resets.
 
-Les comptes ont des sessions, données, souvenirs et programmations distincts. Le modèle reste choisi par l’administrateur. Les identifiants du profil personnel de l’administrateur ne sont pas distribués aux comptes KChat.
+Each account has separate sessions, data, memories, and schedules. The administrator selects the model. Credentials from the administrator's personal profile are not shared with KChat accounts.
 
-## Installation sur un autre serveur
+## Installing on another server
 
-Lire **[INSTALLATION.md](docs/INSTALLATION.md)**, puis copier `deploy/deployment.example.toml` vers `deployment.toml` et adapter les chemins/domaines. Le préparateur génère un dossier distinct avec le code configuré, les services et Nginx ; il ne modifie aucun service existant.
+Read **[INSTALLATION.md](docs/INSTALLATION.md)**, then copy `deploy/deployment.example.toml` to `deployment.toml` and adjust the paths and domains. The preparation script generates a separate directory containing the configured application, service units, and Nginx configuration. It does not modify existing services. The detailed installation, dependency, and migration guides are currently in French.
 
 ```bash
 python3 deploy/prepare.py --config deployment.toml --output build/new-server
 ```
 
-**Hermes est une dépendance externe**, comme le modèle d’IA, les moteurs GPU et le pont WhatsApp. Le dépôt ne contient ni leurs poids, ni leurs comptes connectés. Les versions et contrats d’intégration sont détaillés dans [DEPENDENCIES.md](docs/DEPENDENCIES.md).
+**Hermes is an external dependency**, as are the AI model, GPU inference services, and WhatsApp bridge. Their model weights and authenticated account state are not included. Versions and integration requirements are documented in [DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
-Pour transférer les utilisateurs et leurs documents, suivre [MIGRATION.md](docs/MIGRATION.md). Une nouvelle installation démarre sans compte ni conversation.
+To transfer users and their documents, follow [MIGRATION.md](docs/MIGRATION.md). A fresh installation starts without accounts or conversations.
 
-## Organisation
+## Repository layout
 
-| Dossier/fichier | Rôle |
+| File or directory | Purpose |
 | --- | --- |
-| `app.py`, `features.py` | Authentification, chat, stockage privé et RAG |
-| `static/` | Interface complète et Markdown embarqué |
-| `account_tools.py`, `personal_tools.py`, `agent_jobs.py` | Identité, mémoire, rappels, envois et travaux autonomes |
-| `sandbox/`, `sandbox_service.py` | Navigateurs et scripts isolés par compte/exécution |
-| `plugins/kchat_account/` | Outils exposés au profil Hermes KChat |
-| `hermes_admin/` | Extension de gestion des comptes dans Hermes |
-| `integrations/` | Adaptateurs de référence image et vidéo |
-| `deploy/` | Configuration, préparation et activation sur un serveur neuf |
-| `legacy/` | Installateurs historiques du serveur d’origine, conservés comme référence ; ne pas exécuter pour une nouvelle installation |
-| `test_*.py`, `test_*.cjs` | Régressions backend et interface |
+| `app.py`, `features.py` | Authentication, chat, private storage, and retrieval-augmented generation (RAG) |
+| `static/` | Complete frontend and bundled Markdown renderer |
+| `account_tools.py`, `personal_tools.py`, `agent_jobs.py` | Identity, memory, reminders, message delivery, and autonomous work |
+| `sandbox/`, `sandbox_service.py` | Browsers and scripts isolated by account or execution |
+| `plugins/kchat_account/` | Tools exposed to the KChat Hermes profile |
+| `hermes_admin/` | Account management extension for Hermes |
+| `integrations/` | Image reference and video adapters |
+| `deploy/` | Configuration, preparation, and activation on a new server |
+| `legacy/` | Original server installers, retained for reference; do not run these for a new installation |
+| `test_*.py`, `test_*.cjs` | Backend and frontend regression tests |
 
-## Vérification
+## Testing
 
-Depuis un environnement Linux disposant de Hermes et des dépendances :
+From a Linux environment with Hermes and the required dependencies installed:
 
 ```bash
-PYTHONPATH=/chemin/hermes-agent python -m unittest discover -p 'test_*.py'
+PYTHONPATH=/path/to/hermes-agent python -m unittest discover -p 'test_*.py'
 python -m unittest discover -s deploy -p 'test_*.py'
 node test_frontend.cjs
 node test_markdown.cjs
 ```
 
-Les tests backend utilisent une base temporaire et des transports simulés. Les essais réels du serveur de référence ont aussi couvert deux comptes indépendants, deux sous-agents, les fichiers, une tâche exécutée après redémarrage, la récurrence et l’annulation.
+Backend tests use a temporary database and mocked delivery transports. Live checks on the reference server also covered two independent accounts, two sub-agents, file handling, a scheduled task executed after a service restart, recurring tasks, and cancellation.
 
-## Données et droits
+## Data and licensing
 
-Aucun mot de passe, jeton API, fichier `.env`, compte, historique, document utilisateur ou média généré n’est inclus. Les valeurs de connexion sont configurées séparément sur le serveur. Les exemples de domaines et d’identifiants ne sont pas des secrets.
+No passwords, API tokens, `.env` files, user accounts, conversation histories, user documents, or generated media are included. Connection credentials are configured separately on the server. Example domains and identifiers are not secrets.
 
-Le code KChat est conservé dans ce dépôt privé pour Khassoum Corporation ; aucune licence de diffusion publique supplémentaire n’est accordée ici. Les composants tiers gardent leurs licences : notamment Markdown-it (`static/vendor/markdown-it.LICENSE`) et Hermes dans son dépôt propre.
+KChat's source is maintained in this private repository for Khassoum Corporation; no additional public distribution license is granted here. Third-party components retain their own licenses, including Markdown-it (`static/vendor/markdown-it.LICENSE`) and Hermes in its upstream repository.
