@@ -1,0 +1,17 @@
+# Copy to deployment.toml (ignored by Git). No credentials in this file.
+# Use absolute Linux paths without spaces, quotes or shell substitutions.
+root = "/home/kchat/KCHAT"
+hermes_home = "/home/kchat/.hermes"
+hermes_repo = "/home/kchat/hermes-agent"
+python = "/home/kchat/hermes-agent/.venv/bin/python"
+admin_user = "admin"
+chat_origin = "https://chat.example.com"
+admin_origin = "https://hermes.example.com"
+sites_origin = "https://sites.example.com"
+web_port = 9120
+tools_port = 9121
+upstream = "http://127.0.0.1:8642/p/kchat"
+whatsapp_url = "http://127.0.0.1:3000"
+image_url = "http://127.0.0.1:8011/generate"
+video_url = "http://127.0.0.1:7862"
+

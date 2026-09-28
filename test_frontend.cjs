@@ -1,0 +1,69 @@
+// DOM-free regression test for the production drop/paste/upload wiring.
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const nodes = new Map(), calls = [];let serverSessions=[];
+function element(id='') {
+  return {id,hidden:true,value:'',disabled:false,children:[],listeners:{},dataset:{},
+    classList:{toggle(){},add(){},remove(){}},append(...children){this.children.push(...children)},
+    replaceChildren(){this.children=[]},focus(){},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn},showModal(){this.open=true},close(){this.open=false},
+    get elements(){return new Proxy({}, {get:(_,name)=>node('field-'+String(name))})}};
+}
+function node(id){if(!nodes.has(id))nodes.set(id,element(id));return nodes.get(id)}
+const context=vm.createContext({
+  atob,
+  document:{getElementById:node,createElement:()=>element(),querySelectorAll:()=>[],addEventListener(){}},
+  fetch:async(url,options)=>{calls.push({url,options});if(url==='/api/sessions')return {ok:true,json:async()=>serverSessions};if(url.endsWith('/delete')){serverSessions=[];return {ok:true,json:async()=>({ok:true})}}return {ok:true,json:async()=>({id:'fixture123',name:'note.txt',mime:'text/plain',size:14})}},
+  console,URLSearchParams,TextDecoder,setTimeout,clearTimeout,setInterval,clearInterval,navigator:{},history:{},location:{hash:''}
+});
+const source=fs.readFileSync(__dirname+'/static/app.js','utf8').split('const hash=new URLSearchParams')[0];
+vm.runInContext(fs.readFileSync(__dirname+'/static/vendor/markdown-it.min.js','utf8'),context);
+vm.runInContext(source,context);
+async function run(){
+  vm.runInContext("stats({context_used:32768,context_limit:131072,total_tokens:999999})",context);
+  assert.match(node('context-label').textContent,/25 %/);
+  assert.equal(node('context-meter').value,32768);
+  assert.equal(node('context-meter').max,131072);
+  vm.runInContext("stats({context_used:null,context_limit:131072})",context);
+  assert.equal(node('context-meter').hidden,true);
+  assert.doesNotMatch(node('context-label').textContent,/NaN|0 %/);
+  vm.runInContext("stats({context_used:0,context_limit:131072})",context);
+  assert.match(node('context-label').textContent,/0 %/);
+  vm.runInContext("stats({context_used:140000,context_limit:131072})",context);
+  assert.equal(node('context-status').dataset.pressure,'high');
+  assert.equal(node('context-meter').value,131072);
+  const drop=node('dropzone').listeners.drop;
+  let prevented=false;
+  const fixture={name:'note.txt',size:14};
+  drop({preventDefault(){prevented=true},dataTransfer:{files:[fixture],getData(){return ''}}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(prevented,true);
+  assert.equal(calls[0].url,'/api/files?name=note.txt');
+  assert.equal(calls[0].options.body,fixture);
+  assert.equal(calls[0].options.headers['X-KChat-Request'],'1');
+  assert.equal(node('attachments').children.length,1);
+  assert.equal(node('drop-overlay').hidden,true);
+  drop({preventDefault(){},dataTransfer:{files:[],getData(){return 'Texte déposé'}}});
+  assert.equal(node('prompt').value,'Texte déposé');
+  const before=calls.length;
+  drop({preventDefault(){},dataTransfer:{files:[{name:'oversize.txt',size:21*1024*1024}],getData(){return ''}}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls.length,before);
+  assert.match(node('chat-error').textContent,/20 Mo/);
+  vm.runInContext("showAuth('register'); $('auth-form').elements.whatsapp.checked=true; showAuth('login')",context);
+  assert.equal(node('field-phone').required,false);
+  serverSessions=[{id:'delete-test',title:'Conversation à supprimer',updated:1}];
+  await context.refreshSessions();
+  const trash=node('session-list').children[1].children[1];
+  const beforeDelete=calls.length;trash.onclick();
+  assert.equal(node('delete-session-dialog').open,true);
+  assert.equal(node('delete-session-name').textContent,'Conversation à supprimer');
+  node('delete-session-cancel').onclick();assert.equal(calls.length,beforeDelete);
+  vm.runInContext("current='delete-test'",context);
+  trash.onclick();await node('delete-session-confirm').onclick();
+  assert.equal(calls.filter(c=>c.url==='/api/sessions/delete-test/delete').length,1);
+  assert.equal(node('delete-session-dialog').open,false);
+  assert.equal(vm.runInContext('current',context),null);
+  console.log('PASS: file drop uses authenticated upload and preview; text drop; oversized-file rejection; hidden-field validation.');
+}
+run().catch(error=>{console.error(error);process.exitCode=1});

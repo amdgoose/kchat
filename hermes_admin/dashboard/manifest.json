@@ -1,0 +1,11 @@
+{
+  "name": "kchat-admin",
+  "label": "Comptes KChat",
+  "description": "Gestion des comptes, réinitialisation et suppression des données KChat.",
+  "icon": "Users",
+  "version": "1.0.0",
+  "tab": {"path": "/kchat-accounts", "position": "after:profiles"},
+  "entry": "dist/index.js",
+  "css": "dist/style.css",
+  "api": "plugin_api.py"
+}

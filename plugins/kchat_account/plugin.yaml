@@ -1,0 +1,26 @@
+name: kchat-account
+version: 2.1.0
+author: local
+description: Account-scoped tools, memory, delegation and scheduled work for KChat.
+provides_tools:
+  - khassoum_account
+  - khassoum_files
+  - khassoum_send
+  - kchat_send_message
+  - khassoum_site
+  - kchat_generate_image
+  - kchat_generate_video
+  - kchat_official_portrait
+  - kchat_current_time
+  - kchat_memory
+  - kchat_history
+  - kchat_library
+  - kchat_reminder
+  - kchat_browser
+  - kchat_workspace
+  - kchat_execute
+  - kchat_todo
+  - kchat_skills
+  - kchat_vision
+  - kchat_delegate
+  - kchat_schedule

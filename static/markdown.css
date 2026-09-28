@@ -1,0 +1,22 @@
+.message-content{min-width:0;overflow-wrap:anywhere}
+.message-table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;margin:20px 0 24px;border:1px solid var(--line);border-radius:13px;background:var(--surface);scrollbar-color:var(--muted) var(--surface);scrollbar-width:thin}
+.message-table-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.message-table-scroll table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums;text-align:left}
+.message-table-scroll th,.message-table-scroll td{min-width:130px;padding:13px 17px;vertical-align:top;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+.message-table-scroll th{background:var(--soft-accent);color:var(--accent);font-weight:650;line-height:1.45}
+.message-table-scroll td{color:var(--ink)}
+.message-table-scroll td:first-child{font-weight:600;min-width:170px}
+.message-table-scroll tr:nth-child(even) td{background:var(--surface-raised)}
+.message-table-scroll tr:hover td{background:var(--soft-accent)}
+.message-table-scroll tr:last-child td{border-bottom:0}
+.message-table-scroll th:last-child,.message-table-scroll td:last-child{border-right:0}
+.message-table-scroll code{white-space:nowrap}
+.message-content h4,.message-content h5,.message-content h6{font-size:17px;line-height:1.5;margin:22px 0 10px}
+.message-content li{margin:6px 0;padding-left:3px}
+.message-content li>p{margin:5px 0}
+.message-content li>ul,.message-content li>ol{margin:6px 0}
+.message-content blockquote{margin:18px 0;padding:8px 18px;border-left:3px solid var(--accent);background:var(--surface);color:var(--muted)}
+.message-content blockquote p:last-child{margin-bottom:0}
+.message-content hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+html[data-theme=minitel] .message-table-scroll{border-radius:2px}
+@media(max-width:760px){.message-table-scroll{margin:16px 0 20px}.message-table-scroll table{font-size:13px}.message-table-scroll th,.message-table-scroll td{padding:11px 13px;min-width:125px}.message-table-scroll td:first-child{min-width:145px}}

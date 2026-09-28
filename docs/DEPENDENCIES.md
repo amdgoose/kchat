@@ -1,0 +1,38 @@
+# Dépendances et services externes
+
+## Hermes et modèle
+
+Moteur externe : `https://github.com/NousResearch/hermes-agent`, révision de référence `09fbc27a4a9380d44d0ceda51f4da03fa27b18b8`, Python 3.12. Le serveur d’origine possède également des adaptations de voix et d’affichage de son dashboard personnel ; elles ne sont pas des sources KChat et ne sont pas appliquées par ce dépôt.
+
+KChat ne contient ni Hermes, ni les poids du modèle, ni les clés fournisseur. Il lit le modèle administré dans `hermes_home/config.yaml`. Configurer d’abord ce modèle dans Hermes et vérifier qu’il prend en charge les outils. Le moteur de vision auxiliaire et les fournisseurs Web se configurent aussi dans Hermes. Les capacités de plugins utilisées sont définies dans `plugins/kchat_account/plugin.yaml`.
+
+## Email
+
+SMTP avec STARTTLS, paramètres `EMAIL_ADDRESS`, `EMAIL_PASSWORD`, `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT` dans `<root>/mail.env`. Ce service est nécessaire à l’activation des comptes. Le même transport sert aux récupérations de mot de passe et aux envois demandés.
+
+## WhatsApp
+
+Le pont local déjà authentifié est une dépendance distincte. Le code KChat appelle son API loopback :
+
+- `POST /send` avec `chatId` au format `<indicatif_et_numéro>@s.whatsapp.net` et `message`.
+- Pour les médias, consulter la fonction `send_whatsapp` de `account_tools.py` pour les champs et le chemin `/send-media` attendus.
+
+Le pont doit lire le fichier privé référencé sur le même serveur et maintenir sa propre connexion WhatsApp. Son état de connexion et ses clés ne doivent pas être déposés sur GitHub. Régler `whatsapp_url` dans le fichier de déploiement. La récupération par téléphone exige sa vérification préalable dans le profil KChat.
+
+## Images locales
+
+`image_url` vise un service HTTP local, initialement FLUX : `POST /generate` avec `prompt`, `aspect` et éventuellement `image_path`. La réponse JSON doit fournir `file_path`, un fichier image réellement créé dans `<hermes_home>/generated-images` ou un autre répertoire explicitement autorisé dans `account_tools.MEDIA_ROOTS`.
+
+Les modèles, le serveur d’inférence GPU et ses poids doivent être installés séparément. Le portrait officiel, s’il est souhaité, est fourni localement à `<hermes_home>/generated-images/identity/khassoum-official.png` ; il n’est pas distribué dans ce dépôt. Adapter aussi l’URL publique du portrait si cet outil est utilisé.
+
+## Vidéos locales
+
+`integrations/video_client.py` est inclus. Il utilise `gradio_client` vers `video_url`, initialement LTX-2.5 Studio sur le port 7862. Le contrat attendu est l’API Gradio `/generate` avec les paramètres : prompt, image de départ facultative, résolution `HD · 1280 × 768`, 161 images, 24 fps, seed -1, force 0.8. Le premier résultat désigne le fichier vidéo. L’adaptateur copie la sortie dans `<hermes_home>/generated-videos`.
+
+Le service GPU et ses modèles restent des dépendances externes. Un autre serveur vidéo nécessite une adaptation de cet adaptateur, pas seulement un changement de port. La référence image est stockée par session et transmise effectivement pour une animation.
+
+## OCR, documents et navigateur
+
+OCR entièrement local : Tesseract (fra/eng/spa/deu), Poppler et antiword. Bibliothèques Python épinglées dans `requirements.txt`. La recherche RAG utilise SQLite FTS5/BM25 ; aucun service vectoriel externe n’est requis.
+
+Le navigateur et l’exécution privée utilisent l’image `kchat-private-tools:1`, construite depuis `sandbox/Dockerfile`. Un proxy contrôlé autorise uniquement les destinations publiques HTTP(S) ; les réseaux privés et métadonnées sont bloqués. Ne pas publier le port du broker ni monter les données personnelles de l’hôte dans ces conteneurs.

@@ -1,0 +1,18 @@
+# Versions validated with Python 3.12 on the reference server.
+# Install Hermes itself in the same virtual environment first.
+fastapi==0.136.3
+uvicorn==0.48.0
+httpx==0.28.1
+python-dotenv==1.2.2
+PyYAML==6.0.3
+Pillow==12.2.0
+pydantic==2.13.4
+pypdf==6.13.0
+python-docx==1.2.0
+python-pptx==1.0.2
+openpyxl==3.1.5
+xlrd==2.0.2
+croniter==6.0.0
+gradio_client==2.5.0
+beautifulsoup4==4.14.3
+
