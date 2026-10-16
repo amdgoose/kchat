@@ -121,6 +121,12 @@ class PipelineTests(unittest.TestCase):
   self.assertIn('keyboard input',agent.coverage_error(request,mouse))
   mouse['scenarios'].append({'events':'TYPE 12\nB +\nTYPE 3\nKEY ENTER'})
   self.assertEqual(agent.coverage_error(request,mouse),'')
+ def test_repair_does_not_reapply_resolved_test_diagnostics(self):
+  feedback=agent.repair_feedback(['cargo test failed: left 68 right 67','Functional review rejected: image must be initialized','REPLAY SCENARIOS: keyboard result should be 20; actual 133100'])
+  self.assertNotIn('left 68 right 67',feedback)
+  self.assertIn('image must be initialized',feedback)
+  self.assertIn('actual 133100',feedback)
+  self.assertIn('CURRENT numbered source',feedback)
  def test_cancelled_job_closes_inflight_model_request(self):
   closed=[]
   class Client:

@@ -71,6 +71,13 @@ def request_text(u,explicit=''):
 def phase(job,text):
  with account.db() as db:db.execute("UPDATE application_jobs SET phase=?,updated=? WHERE id=? AND owner=?",(text,time.time(),job['id'],job['owner']))
 
+def repair_feedback(failures):
+ text='Only the LATEST diagnostic is pending. Earlier compiler/test errors may already be resolved and must NOT be reapplied. CURRENT numbered source and the human requirements are authoritative. Do not revert a correct assertion to an obsolete value from a previous diagnostic. Earlier line numbers are stale.\n'
+ for i,old in enumerate(failures[:-1]):
+  if old.startswith('Functional review rejected') or old.startswith('REPLAY SCENARIOS:'):
+   text+='\nFUNCTIONAL REGRESSION TO AVOID '+str(i+1)+':\n'+old[:2200]+('\n...\n'+old[-800:] if len(old)>2200 else '')
+ return text+'\nLATEST DIAGNOSTIC:\n'+failures[-1]
+
 def alive(job):
  import personal_tools
  with account.db() as db:
@@ -275,9 +282,7 @@ async def create(args,native):
     return result_for(row,u)
    except (ValueError,json.JSONDecodeError) as error:
     latest=str(error)[-11000:];failures.append(latest)
-    feedback='All earlier failed requirements remain constraints; do not reintroduce a previous bug when fixing the latest one. Earlier line numbers may be stale; use CURRENT numbered source for every patch.\n'
-    feedback+='\n'.join('EARLIER ISSUE '+str(i+1)+':\n'+text[:2200]+('\n...\n'+text[-800:] if len(text)>2200 else '') for i,text in enumerate(failures[:-1]))
-    feedback+='\nLATEST DIAGNOSTIC:\n'+latest
+    feedback=repair_feedback(failures)
     with account.db() as db:db.execute('UPDATE application_jobs SET error=?,report=? WHERE id=?',(latest,json.dumps({'model_calls':calls,'failure_history':failures}),jid))
   raise ValueError('Les contrôles n’ont pas abouti après douze tentatives. '+feedback[:1500])
  except Exception as error:
