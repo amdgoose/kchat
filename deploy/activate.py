@@ -35,6 +35,8 @@ def main():
     config=yaml.safe_load((home/'config.yaml').read_text()) or {}
     if not config.get('model'):raise SystemExit('Select and verify a model in Hermes first.')
     child={k:config[k] for k in ('model','providers','auxiliary','agent') if k in config}
+    child['agent']=dict(child.get('agent') or {})
+    child['agent']['max_turns']=60
     # Eager schemas require the small compatibility patch shipped in patches/.
     if 'eager_tools' not in (repo/'tools/tool_search.py').read_text(encoding='utf-8'):
         raise SystemExit('Apply patches/hermes-tool-search-eager.patch to Hermes first; see docs/INSTALLATION.md.')
