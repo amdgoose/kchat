@@ -31,7 +31,7 @@ Cloner ce dépôt avec le compte GitHub autorisé. Dans le même environnement v
 /home/kchat/hermes-agent/.venv/bin/python -m pip install -r requirements.txt
 /home/kchat/hermes-agent/.venv/bin/python -m pip check
 python3 deploy/package_runtime.py --hermes-repo /home/kchat/hermes-agent --output sandbox/core-runtime.tar
-docker build -t kchat-private-tools:native-desktop sandbox
+docker build -t kchat-private-tools:tetris-desktop sandbox
 ```
 
 Le générateur exporte uniquement les sources suivies par Git à la révision courante de Hermes, sans profil ni fichier local non suivi. Utiliser la révision de référence indiquée dans `snapshot.json`. L'archive générée et l'image Docker restent hors Git. Les skills officielles `skills/` et `optional-skills/` du clone Hermes sont montées en lecture seule au lancement des conteneurs ; vérifier leur présence.

@@ -37,8 +37,14 @@ def build(project,static=False,platform='linux',desktop=False):
     if not package:raise ValueError('Select a Cargo package directory rather than a workspace root')
     binaries=[t['name'] for t in package['targets'] if 'bin' in t['kind']]
     if not binaries:raise ValueError('No binary target declared')
+    for target in package['targets']:
+        if 'bin' in target['kind'] and not Path(target['src_path']).is_file():
+            raise ValueError('Cargo binary target '+target['name']+' points to missing source '+target['src_path']+'. Fix [[bin]].path or create that source; do not delete/rewrite the whole project.')
     if not (project/'Cargo.lock').exists():command(['cargo','generate-lockfile'],project,env)
-    out,err=command(['cargo','test','--locked','--color','never'],project,env)
+    try:out,err=command(['cargo','test','--locked','--color','never'],project,env)
+    except ValueError as error:
+        hint=(' Windows UI modules and imports must be inside #[cfg(windows)]; provide a #[cfg(not(windows))] main fallback, and put Windows-only crates in [target.\'cfg(windows)\'.dependencies]. Keep the game engine and its tests platform-independent. Optional dependencies alone do not gate imports. Separate crates/features are not required. Reuse /opt/desktop_scaffold.py --template canvas for keyboard, timer and GDI instead of inventing Win32 bindings.' if platform=='windows' else '')
+        raise ValueError(str(error)+hint) from error
     tests={'summary':[line for line in (out+err).splitlines() if line.startswith('test result:')]}
     target_triple='x86_64-pc-windows-gnu' if platform=='windows' else None
     build_args=['cargo','build','--release','--locked','--color','never']
