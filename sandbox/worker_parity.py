@@ -15,7 +15,7 @@ ready=False
 lock=threading.Lock()
 original={}
 PROXY_ENV=('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy','NO_PROXY','no_proxy')
-BUILD_ENV={'CARGO_HOME':'/workspace/.cargo','CARGO_TARGET_DIR':'/workspace/.build/cargo','TMPDIR':'/workspace/.tmp'}
+BUILD_ENV={'CARGO_HOME':'/workspace/.cargo','CARGO_TARGET_DIR':'/workspace/.build/cargo','TMPDIR':'/workspace/.tmp','PLAYWRIGHT_BROWSERS_PATH':'/opt/playwright'}
 
 def configure_network(home):
     os.environ.update(BUILD_ENV)

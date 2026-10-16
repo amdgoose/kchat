@@ -4,6 +4,17 @@ from pathlib import Path
 import worker,worker_parity
 
 class ApplicationRuntimeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        Path('/workspace/.tmp').mkdir(parents=True,exist_ok=True,mode=0o700)
+    def test_playwright_default_chromium_launch(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser=p.chromium.launch(headless=True)
+            page=browser.new_page();page.set_content('<button onclick="this.textContent=\'CLICK_OK\'">Click</button>')
+            page.locator('button').click()
+            self.assertEqual(page.locator('button').inner_text(),'CLICK_OK')
+            browser.close()
     def test_rust_compile_run_and_static_link(self):
         result=worker.execute({'language':'shell','timeout':90,'code':'''set -eu
 mkdir -p /workspace/rust-check/src /workspace/.tmp

@@ -237,6 +237,7 @@ class API(http.server.BaseHTTPRequestHandler):
 
 
 if __name__=='__main__':
+    Path('/workspace/.tmp').mkdir(parents=True,exist_ok=True,mode=0o700)
     if sys.argv[1:] == ['serve']:
         Path('/tmp/home').mkdir(exist_ok=True)
         dns_servers=private_dns.start()
