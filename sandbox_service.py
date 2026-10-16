@@ -172,6 +172,9 @@ def native_file_bytes(u,native,path):
 
 
 def run_command(u,args):
+    if args.get('kind')=='file':
+        from workspace_arguments import normalize
+        args=normalize(args)
     owner=u['id'];kind=args.get('kind')
     scope=owner+':'+u['_agent_run']['id'] if u.get('_agent_run') else owner
     if kind not in ('browser','file','execute'):raise ValueError('Outil inconnu.')
