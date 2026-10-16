@@ -1,26 +1,67 @@
 name: kchat-account
-version: 2.1.0
+version: 3.0.1
 author: local
-description: Account-scoped tools, memory, delegation and scheduled work for KChat.
+description: Complete account-isolated Hermes skills, runtime, Documents and native
+  tool compatibility for KChat.
 provides_tools:
-  - khassoum_account
-  - khassoum_files
-  - khassoum_send
-  - kchat_send_message
-  - khassoum_site
-  - kchat_generate_image
-  - kchat_generate_video
-  - kchat_official_portrait
-  - kchat_current_time
-  - kchat_memory
-  - kchat_history
-  - kchat_library
-  - kchat_reminder
-  - kchat_browser
-  - kchat_workspace
-  - kchat_execute
-  - kchat_todo
-  - kchat_skills
-  - kchat_vision
-  - kchat_delegate
-  - kchat_schedule
+- browser_back
+- browser_cdp
+- browser_click
+- browser_console
+- browser_dialog
+- browser_get_images
+- browser_navigate
+- browser_press
+- browser_scroll
+- browser_snapshot
+- browser_type
+- browser_vision
+- cronjob_manage
+- execute_code
+- image_generate
+- kchat_browser
+- kchat_current_time
+- kchat_delegate
+- kchat_document
+- kchat_execute
+- kchat_generate_image
+- kchat_generate_video
+- kchat_hermes
+- kchat_history
+- kchat_library
+- kchat_memory
+- kchat_native_clarify
+- kchat_native_delegate_task
+- kchat_native_manage_catalog
+- kchat_native_manage_connections
+- kchat_native_memory
+- kchat_native_session_search
+- kchat_native_todo_list
+- kchat_official_portrait
+- kchat_reminder
+- kchat_schedule
+- kchat_send_message
+- kchat_send_to_me
+- kchat_skills
+- kchat_todo
+- kchat_vision
+- kchat_workspace
+- khassoum_account
+- khassoum_files
+- khassoum_send
+- khassoum_site
+- patch
+- process_manage
+- read_file
+- search_files
+- skill_manage
+- skill_view
+- skills_list
+- terminal
+- text_to_speech
+- video_analyze
+- video_generate
+- vision_analyze
+- web_extract
+- web_search
+- write_file

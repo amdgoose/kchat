@@ -12,8 +12,9 @@ from urllib.parse import urlsplit
 LIMIT=threading.BoundedSemaphore(32)
 
 def public_addresses(host,port):
-    if port not in (80,443):raise ValueError('Public HTTP/HTTPS only')
-    results=socket.getaddrinfo(host,port,type=socket.SOCK_STREAM)
+    if not isinstance(port,int) or not 1<=port<=65535:raise ValueError('Invalid public port')
+    try:results=socket.getaddrinfo(host,port,type=socket.SOCK_STREAM)
+    except socket.gaierror as error:raise ValueError('Public destination could not be resolved') from error
     if not results or any(not ipaddress.ip_address(r[4][0]).is_global for r in results):raise ValueError('Nonpublic address')
     return results
 

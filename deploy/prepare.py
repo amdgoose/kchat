@@ -45,6 +45,7 @@ def render(text,c):
         '/home/arnaud/HERMES/.hermes-web':home,
         '/home/arnaud/HERMES/tools/site-chat':app+'/integrations',
         '/home/arnaud/HERMES/tools/kchat':app,
+        '/home/arnaud/HERMES/.venv/bin/python':c['python'],
         '/home/arnaud/HERMES/kchat-data':root+'/data',
         '/home/arnaud/HERMES/site-chat':root+'/media',
         '/home/arnaud/Arnaud/AI/ltx25-studio/.venv/bin/python':c['python'],

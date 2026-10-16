@@ -5,6 +5,7 @@
 ## Éléments à sauvegarder
 
 - Répertoire KChat `data/` complet : SQLite, pièces jointes et clés du broker/administration.
+- Les états privés du runtime Hermes sont aussi conservés dans la table `account_runtime_states` de la base KChat. Ces archives binaires contiennent le profil propre à chaque compte et doivent rester dans la sauvegarde privée, hors Git. Ne pas les traiter comme des pièces jointes publiques.
 - Profil Hermes KChat complet : configuration, `.env`, `state.db`, sessions et plugins. Ne pas copier le profil personnel d’un autre utilisateur.
 - `media/` : références d’images liées aux conversations.
 - Sites publiés et médias générés appartenant aux comptes ; conserver les chemins nécessaires ou prévoir leur migration.

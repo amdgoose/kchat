@@ -1,0 +1,7 @@
+{
+  "date": "2026-10-16",
+  "source": "deployed KChat application; private runtime scripts extracted from immutable image",
+  "hermes_commit": "09fbc27a4a9380d44d0ceda51f4da03fa27b18b8",
+  "runtime_image": "kchat-private-tools:browser-proxy-fixed",
+  "runtime_image_id": "sha256:f02c5fc42a4b5eda3f6748616372c5ab95dd3608f2a3c7b4beaf262ae08d8c34"
+}

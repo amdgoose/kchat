@@ -1,9 +1,7 @@
 import sqlite3
-import os
 from pathlib import Path
-DB=Path(os.environ.get('KCHAT_REFERENCE_DB','/home/arnaud/HERMES/site-chat/media-context.sqlite3'))
+DB=Path('/home/arnaud/HERMES/site-chat/media-context.sqlite3')
 def connection():
-    DB.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     db=sqlite3.connect(DB,timeout=30)
     db.execute('CREATE TABLE IF NOT EXISTS images (session TEXT PRIMARY KEY, path TEXT)')
     DB.chmod(0o600)

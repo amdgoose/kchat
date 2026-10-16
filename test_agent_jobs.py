@@ -70,7 +70,7 @@ class AgentTests(unittest.TestCase):
                 c.execute('CREATE TABLE sessions(id TEXT,parent_session_id TEXT)')
                 c.execute('INSERT INTO sessions VALUES (?,?)',('compressed-child',child))
             with patch.object(account,'NATIVE_DB',path):self.assertEqual(account.identity('compressed-child')['id'],self.owner)
-        for tool,args in [('kchat_send_message',{}),('khassoum_send',{}),('kchat_schedule',{}),('kchat_delegate',{}),('kchat_reminder',{}),('khassoum_site',{'action':'publish'})]:
+        for tool,args in [('kchat_send_message',{}),('kchat_send_to_me',{}),('khassoum_send',{}),('kchat_schedule',{}),('kchat_delegate',{}),('kchat_reminder',{}),('khassoum_site',{'action':'publish'})]:
             with self.assertRaises(ValueError):jobs.guard(u,tool,args)
         jobs.guard(u,'kchat_browser',{})
         jobs.mark(rid,'cancel_requested')

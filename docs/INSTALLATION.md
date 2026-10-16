@@ -30,8 +30,20 @@ Cloner ce dépôt avec le compte GitHub autorisé. Dans le même environnement v
 ```bash
 /home/kchat/hermes-agent/.venv/bin/python -m pip install -r requirements.txt
 /home/kchat/hermes-agent/.venv/bin/python -m pip check
-docker build -t kchat-private-tools:1 sandbox
+python3 deploy/package_runtime.py --hermes-repo /home/kchat/hermes-agent --output sandbox/core-runtime.tar
+docker build -t kchat-private-tools:browser-proxy-fixed sandbox
 ```
+
+Le générateur exporte uniquement les sources suivies par Git à la révision courante de Hermes, sans profil ni fichier local non suivi. Utiliser la révision de référence indiquée dans `snapshot.json`. L'archive générée et l'image Docker restent hors Git. Les skills officielles `skills/` et `optional-skills/` du clone Hermes sont montées en lecture seule au lancement des conteneurs ; vérifier leur présence.
+
+Le profil utilise la recherche dynamique des outils avec les outils essentiels immédiatement disponibles. Appliquer cette extension compatible au clone Hermes utilisé par la passerelle, après inspection :
+
+```bash
+git -C /home/kchat/hermes-agent apply --check "$PWD/patches/hermes-tool-search-eager.patch"
+git -C /home/kchat/hermes-agent apply "$PWD/patches/hermes-tool-search-eager.patch"
+```
+
+Si le patch est déjà appliqué, ne pas le réappliquer. L'activation vérifie la présence de cette extension. Redémarrer uniquement la passerelle Hermes après modification de son code lors d'une installation ; aucun changement du serveur de modèle n'est requis.
 
 L’image Docker contient Chromium, Playwright, Python et les bibliothèques de production de documents. Aucun secret ni document utilisateur n’est inclus dans cette image. Les exécutions montent uniquement leur socket de proxy public et leur espace temporaire.
 

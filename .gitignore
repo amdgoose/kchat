@@ -25,4 +25,9 @@ generated-images/
 generated-videos/
 backups/
 *.before-*
+*.bundle
+*.safetensors
+*.gguf
+*.pt
+*.pth
 

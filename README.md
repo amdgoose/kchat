@@ -4,6 +4,9 @@ KChat is a private, multi-user web interface powered by **Hermes Agent**. This r
 
 ## Features
 
+- Dedicated document generation with PDF rendering checks and Word/Excel support.
+- Account-private Hermes runtime, official bundled and optional skills, native tool compatibility, and compact tool discovery.
+- Browser DNS and outbound HTTP proxy support inside isolated containers; verified website image download and inline delivery.
 - Sign-up with an email verification link valid for 10 minutes; profile and password management; account recovery by email or a verified WhatsApp number.
 - Streaming chat, attachments and drag-and-drop uploads, private conversation history, Markdown tables, usage statistics, and context utilization.
 - Five themes, customizable accent colors, and French, English, Spanish, and German interfaces.
@@ -35,10 +38,14 @@ To transfer users and their documents, follow [MIGRATION.md](docs/MIGRATION.md).
 | `static/` | Complete frontend and bundled Markdown renderer |
 | `account_tools.py`, `personal_tools.py`, `agent_jobs.py` | Identity, memory, reminders, message delivery, and autonomous work |
 | `sandbox/`, `sandbox_service.py` | Browsers and scripts isolated by account or execution |
+| `document_agent.py`, `document_renderer.py`, `office_renderer.py` | Document planning, rendering, and validation |
+| `native_capabilities.py`, `native_catalog.py`, `runtime_state.py` | Private Hermes tools, skills discovery, and persisted account runtime |
+| `web_image_lookup.py` | Source-restricted image retrieval and subject verification |
 | `plugins/kchat_account/` | Tools exposed to the KChat Hermes profile |
 | `hermes_admin/` | Account management extension for Hermes |
 | `integrations/` | Image reference and video adapters |
 | `deploy/` | Configuration, preparation, and activation on a new server |
+| `patches/`, `snapshot.json` | Hermes compatibility patch and deployed source/runtime revision |
 | `legacy/` | Original server installers, retained for reference; do not run these for a new installation |
 | `test_*.py`, `test_*.cjs` | Backend and frontend regression tests |
 

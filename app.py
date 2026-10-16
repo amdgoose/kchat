@@ -34,6 +34,7 @@ import features
 import local_ocr
 import context_usage
 import account_tools
+import server_access
 import chat_stream
 import admin_accounts
 import current_time
@@ -349,6 +350,49 @@ def me(request: Request):
     u = user(request)
     return {'user': public_user(u), 'model': model_config().get('default', 'Modèle administré'), 'preferences': features.prefs(u['id']), 'context':context_usage.snapshot(HOME)}
 
+@app.get('/api/capabilities')
+def capabilities(request:Request):
+    u=user(request)
+    import account_skills,native_capabilities
+    guides=[account_skills.public_entry(entry) for entry in account_skills.catalog()]
+    return {'model':model_config().get('default'),'skills':guides,'total':len(guides),
+        'features':[
+            {'name':'Terminal, fichiers et processus','status':'disponible','detail':'Outils natifs Hermes dans ton espace privé, avec commandes en arrière-plan.'},
+            {'name':'Skills et apprentissage','status':'disponible','detail':'Catalogue complet, scripts, références et skills privées persistantes.'},
+            {'name':'Exécution de code','status':'disponible','detail':'Noyau Python persistant et appels programmatiques aux outils Hermes.'},
+            {'name':'Documents et OCR','status':'disponible','detail':'PDF, Word, Excel, PowerPoint, LibreOffice, rendu et OCR français/anglais.'},
+            {'name':'Mémoire, historique et tâches','status':'disponible','detail':'Données propres au compte, recherche et planification.'},
+            {'name':'Navigateur','status':'disponible','detail':'Navigation, formulaires, JavaScript, CDP, images, captures et cookies privés.'},
+            {'name':'Agents et automatisation','status':'disponible','detail':'Délégation, tâches KChat et planificateur natif avec scripts et moniteurs.'},
+            {'name':'Images, vidéo et voix','status':'services configurés','detail':'Services multimédias Hermes ; les fournisseurs externes peuvent nécessiter une connexion.'},
+            {'name':'MCP, plugins et applications','status':'à connecter','detail':'Intégrations propres au runtime privé, jamais celles de l’administrateur.'},
+            {'name':'Apps Apple et contrôle du bureau','status':'environnement requis','detail':'Les apps macOS ou le bureau d’un appareil nécessitent cet appareil et sa passerelle.'}],
+        'native_tools':sorted(native_capabilities.NAMES),
+        'instruction':'Les capacités sont chargées à la demande. Pour les nouveaux outils et instructions, commence une nouvelle conversation.'}
+
+@app.get('/api/capabilities/runtime')
+async def runtime_capabilities(request:Request,session:str):
+    u=user(request);s=owned_session(session,u['id'])
+    import sandbox_tools
+    return await asyncio.to_thread(sandbox_tools.hermes,{'action':'catalog'},s['native'])
+
+@app.post('/api/audio/transcribe')
+async def transcribe_audio_request(request:Request):
+    u=user(request);rate('audio:'+u['id'],60,3600)
+    mime=request.headers.get('Content-Type','').split(';',1)[0].lower()
+    extensions={'audio/webm':'.webm','video/webm':'.webm','audio/ogg':'.ogg','audio/mpeg':'.mp3','audio/mp3':'.mp3','audio/wav':'.wav','audio/mp4':'.m4a','audio/x-m4a':'.m4a','audio/flac':'.flac'}
+    if mime not in extensions:raise HTTPException(415,'Format audio non pris en charge.')
+    data=await request.body()
+    if not data or len(data)>20*1024*1024:raise HTTPException(413,'Audio vide ou supérieur à 20 Mo.')
+    import tempfile
+    from tools.transcription_tools import transcribe_audio
+    with tempfile.NamedTemporaryFile(suffix=extensions[mime]) as temporary:
+        temporary.write(data);temporary.flush()
+        result=await asyncio.to_thread(transcribe_audio,temporary.name,source='kchat')
+    text=result.get('text') or result.get('transcript')
+    if not result.get('success') or not text:raise HTTPException(422,result.get('error') or 'Aucune parole reconnue dans cet audio.')
+    return {'text':text,'language':result.get('language')}
+
 @app.get('/api/sessions')
 def list_sessions(request: Request):
     u = user(request)
@@ -422,6 +466,7 @@ async def delete_session(sid:str,request:Request):
             c.execute('DELETE FROM messages WHERE session=?',(sid,))
             c.execute('UPDATE agent_jobs SET last_run=NULL WHERE last_run IN (SELECT id FROM agent_runs WHERE parent_session=? AND owner=?)',(sid,u['id']))
             c.execute('DELETE FROM agent_runs WHERE parent_session=? AND owner=?',(sid,u['id']))
+            c.execute('DELETE FROM document_jobs WHERE session=? AND owner=?',(sid,u['id']))
             c.execute('DELETE FROM sessions WHERE id=? AND owner=?',(sid,u['id']))
             for fid in candidates:
                 # Retain library documents and attachments reused by another conversation.
@@ -613,19 +658,59 @@ def output_content(content, owner):
                 path.unlink(missing_ok=True)
             return '[Fichier généré indisponible]'
     content = re.sub(r'data:([\w/+.-]+);base64,([A-Za-z0-9+/=]+)', save, content)
-    content = re.sub(r'MEDIA:\s*/[^\s]+', '[Pièce jointe indisponible]', content)
-    content = re.sub(r'!?\[[^\]]*\]\(\s*\)', '', content)
+
+    # Handle MEDIA: absolute paths from image/video generation (e.g. via WhatsApp)
+    def save_media_path(match):
+        media_path = match.group(1)
+        try:
+            p = Path(media_path)
+            if not p.is_file():
+                return f'[Fichier média indisponible: {media_path}]'
+            ext = p.suffix.lower()
+            mime_map = {
+                '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+                '.webp': 'image/webp', '.gif': 'image/gif',
+                '.mp4': 'video/mp4', '.mov': 'video/mp4',
+                '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav',
+            }
+            mime = mime_map.get(ext)
+            if not mime:
+                log.warning('Unsupported media extension: %s', ext)
+                return f'[Format média non supporté: {ext}]'
+            raw = p.read_bytes()
+            if len(raw) > 60*1024*1024:
+                return '[Fichier généré trop volumineux]'
+            fid = secrets.token_hex(24)
+            suffix = mime.split('/')[1].replace('mpeg', 'mp3')
+            name = 'Khassoum-' + fid[:6] + '.' + suffix
+            dest = DATA / 'files' / fid
+            dest.write_bytes(raw)
+            dest.chmod(0o600)
+            with db() as c:
+                c.execute('BEGIN IMMEDIATE')
+                features.check_quota(c, owner, len(raw))
+                c.execute('INSERT INTO files VALUES (?,?,?,?,?,?)',
+                          (fid, owner, name, mime, len(raw), time.time()))
+            attachments.append({'id': fid, 'name': name, 'mime': mime, 'size': len(raw)})
+            return ''
+        except Exception:
+            log.exception('MEDIA path processing failed for %s', match.group(1))
+            return '[Fichier média indisponible]'
+
+    content = re.sub(r'MEDIA:\s*(/\S+)', save_media_path, content)
+    content = re.sub(r'!\[.*?\]\(\s*\)', '', content)
     return public_final_text(content), attachments
 
 def background_busy(sid):
     with db() as c:
-        return bool(c.execute("SELECT 1 FROM agent_runs WHERE parent_session=? AND (state IN ('starting','running','cancel_requested','stopping') OR delivery='delivering')",(sid,)).fetchone())
+        return bool(c.execute("SELECT 1 FROM agent_runs WHERE parent_session=? AND (state IN ('starting','running','cancel_requested','stopping') OR delivery='delivering')",(sid,)).fetchone() or c.execute("SELECT 1 FROM document_jobs WHERE session=? AND state IN ('running','cancel_requested')",(sid,)).fetchone())
 
 
 def cancel_children(sid):
     with db() as c:
         c.execute("UPDATE agent_jobs SET state='paused' WHERE last_run IN (SELECT id FROM agent_runs WHERE parent_session=? AND state IN ('starting','running'))",(sid,))
         c.execute("UPDATE agent_runs SET state='cancel_requested' WHERE parent_session=? AND state IN ('starting','running')",(sid,))
+        c.execute("UPDATE document_jobs SET state='cancel_requested',updated=? WHERE session=? AND state='running'",(time.time(),sid))
 
 
 @app.post('/api/sessions/{sid}/chat')
@@ -657,6 +742,9 @@ async def chat(sid: str, payload: Chat, request: Request):
             await q.put({'type': 'status', 'text': 'Lecture des pièces jointes…' if payload.files else 'Khassoum réfléchit…'})
             text, attachments = await input_content(payload, u)
             text += rag_context
+            # Live time belongs to this turn, not to the reusable system/tool prefix.
+            # Changing the system prompt every second defeats prefix caching.
+            text += current_time.context()
             has_new_image = bind_image_reference(s['native'], u['id'], attachments)
             save_message(sid, 'user', payload.text, attachments)
             title = (payload.text.strip() or (attachments[0]['name'] if attachments else 'Conversation'))[:65]
@@ -664,8 +752,36 @@ async def chat(sid: str, payload: Chat, request: Request):
                 c.execute("UPDATE sessions SET title=? WHERE id=? AND title='Nouvelle conversation'", (title, sid))
             model = model_config()
             body = {'message': text or 'Analyse les pièces jointes.',
-                    'system_message': (BASE / 'SOUL.md').read_text(encoding='utf-8')+current_time.context()+personal_tools.context(u['id']),
+                    'system_message': (BASE / 'SOUL.md').read_text(encoding='utf-8')+personal_tools.context(u['id'])+account_tools.contact_context(s['native'])+server_access.context(s['native']),
                     'model': model.get('default'), 'provider': model.get('provider')}
+            import web_image_lookup
+            image_locale=features.prefs(u['id'])['language']
+            if image_locale in ('fr','en') and not payload.files and not payload.documents and web_image_lookup.intent(payload.text):
+                await q.put({'type':'status','text':'Recherche et vérification de l’image sur le site demandé…'})
+                with db() as c:c.execute('INSERT OR REPLACE INTO session_documents VALUES (?,?)',(sid,json.dumps(payload.documents)))
+                bridge_key=(DATA/'tools-bridge.key').read_text().strip()
+                async with httpx.AsyncClient(timeout=220,trust_env=False) as client:
+                    response=await client.post('http://127.0.0.1:9121/images/find',headers={'X-KChat-Tools':bridge_key},json={'native':s['native']})
+                    response.raise_for_status();lookup=response.json()
+                if lookup.get('success'):
+                    final=('Here is the image found on the requested site.\n\nSource: [official page](' if image_locale=='en' else 'Voici l’image trouvée sur le site demandé.\n\nSource : [page officielle](')+lookup['source_page']+').'
+                    artifacts=account_tools.artifacts(sid,artifact_start)
+                    if lookup['attachment_id'] not in {f['id'] for f in artifacts}:raise RuntimeError('Verified image attachment missing')
+                    bind_image_reference(effective_native,u['id'],artifacts)
+                    image_citations=[{'title':'Source de l’image','url':lookup['source_page'],'image_url':lookup['source_image']}]
+                else:
+                    final=lookup.get('error','La recherche d’image n’a pas abouti.')
+                    artifacts=[];image_citations=[]
+                # This records the actual submitted human turn and its verified
+                # result; old messages and the model's reusable prefix are intact.
+                await asyncio.to_thread(web_image_lookup.record_turn,HOME/'state.db',s['native'],payload.text,final)
+                stats={'seconds':round(time.monotonic()-start,1),'workflow':'verified_web_image'}
+                message_id=save_message(sid,'assistant',final,artifacts);saved=True;completed=True
+                with db() as c:
+                    c.execute('UPDATE sessions SET stats=? WHERE id=?',(json.dumps(stats),sid))
+                    c.execute('INSERT INTO message_sources VALUES (?,?)',(message_id,json.dumps(image_citations)))
+                await q.put({'type':'complete','text':final,'files':artifacts,'stats':stats,'sources':image_citations})
+                return
             language=features.prefs(u['id'])['language']
             body['system_message'] += '\nLangue préférée : '+features.LANGUAGES[language]+'. Réponds dans cette langue, sauf demande explicite contraire.'
             with db() as c:
@@ -774,4 +890,3 @@ app.mount('/static', StaticFiles(directory=BASE / 'static'), name='static')
 @app.get('/')
 def index():
     return FileResponse(BASE / 'static/index.html', media_type='text/html')
-

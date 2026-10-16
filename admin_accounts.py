@@ -209,7 +209,7 @@ def register(a):
                 c.execute('DELETE FROM library_fts WHERE rowid IN (SELECT ch.id FROM chunks ch JOIN library l ON l.id=ch.document WHERE l.owner=?)',(owner,))
                 c.execute('DELETE FROM chunks WHERE document IN (SELECT id FROM library WHERE owner=?)',(owner,))
                 c.execute('UPDATE library SET parent=NULL WHERE owner=?',(owner,))
-                for table in ('agent_runs','agent_jobs','personal_notes','personal_reminders','personal_browser','personal_todos','account_artifacts','account_artifact_origins','account_deliveries','site_files','account_sites','library','sessions','files','logins','resets','preferences','phone_bindings','phone_codes'):
+                for table in ('account_native_cron','account_runtime_states','document_jobs','agent_runs','agent_jobs','personal_notes','personal_reminders','personal_browser','personal_todos','account_artifacts','account_artifact_origins','account_deliveries','site_files','account_sites','library','sessions','files','logins','resets','preferences','phone_bindings','phone_codes'):
                     c.execute('DELETE FROM '+table+' WHERE owner=?',(owner,))
                 c.execute('DELETE FROM pending WHERE email=?',(u['email'],))
                 # Rate-limit keys may contain the account ID or hashed email.

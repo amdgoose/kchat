@@ -35,9 +35,16 @@ def main():
     config=yaml.safe_load((home/'config.yaml').read_text()) or {}
     if not config.get('model'):raise SystemExit('Select and verify a model in Hermes first.')
     child={k:config[k] for k in ('model','providers','auxiliary','agent') if k in config}
-    child.update(platforms={},platform_toolsets={'api_server':['web','kchat_account','no_mcp']},
-                 plugins={'enabled':['kchat-account']},memory={'memory_enabled':False},
-                 tools={'tool_search':{'enabled':'off'}},api_server={'max_concurrent_runs':6})
+    # Eager schemas require the small compatibility patch shipped in patches/.
+    if 'eager_tools' not in (repo/'tools/tool_search.py').read_text(encoding='utf-8'):
+        raise SystemExit('Apply patches/hermes-tool-search-eager.patch to Hermes first; see docs/INSTALLATION.md.')
+    child.update(platforms={},platform_toolsets={'api_server':['web','kchat_account','kchat_hermes','no_mcp']},
+                 plugins={'enabled':['kchat-account'],'entries':{'kchat-account':{'allow_tool_override':True}}},
+                 memory={'memory_enabled':False},nous={'guest':False},
+                 tools={'connectors':{'enabled':False},'tool_search':{'enabled':'on','eager':[
+                     'kchat_document','kchat_generate_image','kchat_generate_video','kchat_browser',
+                     'kchat_workspace','kchat_execute','kchat_send_to_me','khassoum_site',
+                     'kchat_hermes','skill_manage']}},api_server={'max_concurrent_runs':6})
     for path in (root,data,root/'media',root/'media/media/kchat',root/'sites',profile,profile/'workspace'):
         path.mkdir(parents=True,exist_ok=True,mode=0o700)
     (root/'mail.env').chmod(0o600)
@@ -70,7 +77,7 @@ def main():
     env={**os.environ,'HERMES_HOME':str(profile),'PYTHONPATH':str(repo),'KCHAT_MAIL_ENV':str(root/'mail.env')}
     subprocess.run([c['python'],'-c','import app'],cwd=work,env=env,check=True)
     if args.start:
-        subprocess.run(['docker','image','inspect','kchat-private-tools:1'],stdout=subprocess.DEVNULL,check=True)
+        subprocess.run(['docker','image','inspect','kchat-private-tools:browser-proxy-fixed'],stdout=subprocess.DEVNULL,check=True)
         sys.path.insert(0,str(repo))
         from gateway.control_socket import rescan_gateway_profiles,reload_gateway_plugins
         rescan_gateway_profiles(home);reload_gateway_plugins(home,profile_home=profile)

@@ -4,7 +4,7 @@ import json
 import sys
 import subprocess
 import urllib.request
-sys.path.insert(0, str(Path(__file__).resolve().parent / 'integrations'))
+sys.path.insert(0, str(Path(__file__).resolve().parent/'integrations'))
 from media_context import remember, previous
 
 OFFICIAL_PORTRAIT = '/home/arnaud/HERMES/.hermes-web/generated-images/identity/khassoum-official.png'
@@ -30,7 +30,8 @@ def generate_image(args, session_id=None, **kwargs):
             payload['image_path'] = previous(session_id)
             if not payload['image_path']:
                 raise ValueError('No reference image available; ask the user to attach it. Do not generate a replacement.')
-            payload['prompt'] = 'Edit this reference image. Preserve the same person, face, composition, background and all details except the requested change. '+payload['prompt']
+            if args.get('portrait_style')!='professional':
+                payload['prompt'] = ('Edit the supplied reference image. Preserve the original subject, appearance, colors, structure and composition except for the explicitly requested changes. Requested edits: '+payload['prompt'])
         req = urllib.request.Request('http://127.0.0.1:8011/generate',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
         with urllib.request.urlopen(req,timeout=300) as response: result = json.load(response)
         result['mode'] = 'edit' if args['edit_previous'] else ('identity' if args.get('use_identity') else 'new')
@@ -57,7 +58,7 @@ def generate_video(args, session_id=None, **kwargs):
                 return json.dumps({'success':False,'error_code':'missing_reference','error':'No image in this conversation. Ask for an image to animate, or explicitly set use_previous_image=false for a new text-only video.'})
             payload['image']=reference
             payload['prompt']='Animate the supplied reference image as the starting frame. Preserve its subject identity, appearance, setting, lighting and composition while adding the requested motion. '+payload['prompt']
-        result = subprocess.run(['/home/arnaud/Arnaud/AI/ltx25-studio/.venv/bin/python',str(Path(__file__).resolve().parent / 'integrations/video_client.py')],input=json.dumps(payload),text=True,capture_output=True,timeout=3600)
+        result = subprocess.run(['/home/arnaud/Arnaud/AI/ltx25-studio/.venv/bin/python','/home/arnaud/HERMES/tools/site-chat/video_client.py'],input=json.dumps(payload),text=True,capture_output=True,timeout=3600)
         if result.returncode: raise RuntimeError(result.stderr[-600:])
         return result.stdout
     except Exception as error:

@@ -47,6 +47,12 @@ def init():
         ''')
     import agent_jobs
     agent_jobs.init()
+    import whatsapp_handoff
+    whatsapp_handoff.init()
+    import document_agent
+    document_agent.init()
+    import runtime_state
+    runtime_state.init()
 
 def identity(native):
     if not isinstance(native,str) or not native:raise ValueError('Session de compte requise.')
@@ -76,7 +82,8 @@ def identity(native):
     raise ValueError('Cette session ne correspond pas à un compte KChat.')
 
 def occupied(c,owner):
-    return c.execute('SELECT coalesce(sum(size),0) FROM files WHERE owner=?',(owner,)).fetchone()[0]+c.execute('SELECT coalesce(sum(size),0) FROM site_files WHERE owner=?',(owner,)).fetchone()[0]
+    import runtime_state
+    return c.execute('SELECT coalesce(sum(size),0) FROM files WHERE owner=?',(owner,)).fetchone()[0]+c.execute('SELECT coalesce(sum(size),0) FROM site_files WHERE owner=?',(owner,)).fetchone()[0]+runtime_state.used(c,owner)
 
 def generated(native,path):
     u=identity(native);p=Path(path).resolve()
@@ -106,8 +113,13 @@ def artifacts(session,since):
 
 def file_for(u,key):
     with db() as c:
-        if key in ('latest_image','latest_video','latest_file'):
-            mime={'latest_image':'image/%','latest_video':'video/%','latest_file':'%'}[key]
+        if key=='latest_uploaded_image':
+            row=c.execute('''SELECT f.* FROM messages m JOIN json_each(m.files) j
+                JOIN files f ON f.id=json_extract(j.value,'$.id')
+                WHERE m.session=? AND m.role='user' AND f.owner=? AND f.mime LIKE 'image/%'
+                ORDER BY m.created DESC,m.id DESC,j.key DESC LIMIT 1''',(u['session'],u['id'])).fetchone()
+        elif key in ('latest_image','latest_video','latest_file','latest_pdf'):
+            mime={'latest_image':'image/%','latest_video':'video/%','latest_file':'%','latest_pdf':'application/pdf'}[key]
             row=c.execute('''SELECT f.* FROM files f JOIN (
                 SELECT a.id,a.created AS stamp FROM account_artifacts a WHERE a.owner=? AND a.session=?
                 UNION ALL SELECT json_extract(j.value,'$.id'),m.created FROM messages m JOIN json_each(m.files) j WHERE m.session=?
@@ -125,10 +137,70 @@ def file_for(u,key):
 def profile(args,native):
     u=identity(native)
     with db() as c:row=c.execute('SELECT slug FROM account_sites WHERE owner=?',(u['id'],)).fetchone()
-    return {'first':u['first'],'last':u['last'],'email_available':bool(u['email']),'whatsapp_available':bool(u['phone']),
+    return {'first':u['first'],'last':u['last'],'email':u['email'],'phone':u['phone'] or None,
+            'email_available':bool(u['email']),'whatsapp_available':bool(u['phone']),
+            'send_to_self':{'tool':'kchat_send_to_me','recipient_required':False},
             'kchat_url':'https://kchat.toure.pro/',
             'personal_site_url':'https://khassoum.toure.pro/sites/'+row[0]+'/' if row else None,
-            'instruction':'Ces noms sont ceux du compte connecté, pas du destinataire externe. Pour inviter quelqu’un à s’inscrire et discuter avec Khassoum, utiliser uniquement kchat_url ; personal_site_url est un site créé par le compte, sans rapport avec l’inscription KChat. Sans destinataire explicite, utiliser les coordonnées du compte. Un email ou numéro indiqué par l’utilisateur peut être fourni à kchat_send_message dans recipient. Téléphone personnel absent : demander Mon profil seulement pour un envoi à soi-même.'}
+            'instruction':'Ces noms et coordonnées sont ceux du compte connecté, pas du destinataire externe. Pour envoyer à moi / mon email / mon WhatsApp, appelle kchat_send_to_me avec channel, text ou file, et request_id : le serveur lit les coordonnées du profil à chaque envoi. Aucun recipient à fournir, aucun numéro ou email à redemander lorsque disponible. Pour inviter quelqu’un à KChat, utiliser uniquement kchat_url ; personal_site_url est sans rapport avec l’inscription. Une destination externe explicitement fournie utilise kchat_send_message. Téléphone absent : demander Mon profil seulement pour un envoi WhatsApp à soi-même.'}
+
+
+def contact_context(native):
+    """Fresh, server-derived availability; no contact or name from model memory."""
+    u=identity(native)
+    state=json.dumps({'email_available':bool(u['email']),'whatsapp_available':bool(u['phone'])})
+    return ('\n\nPROFIL AUTHENTIFIÉ ACTUEL / CURRENT AUTHENTICATED PROFILE\n'+state+
+        '\nPour « envoie-moi », « mon email », « mon WhatsApp » / "send me", "my email", "my WhatsApp": '
+        'appelle kchat_send_to_me avec channel=email ou whatsapp, text et/ou file, request_id. '
+        'Cet outil résout lui-même les coordonnées actuelles du compte. Ne fournis aucun recipient. '
+        'Tu peux envoyer sans connaître ni recopier le numéro ou l’adresse. '
+        'Ne demande pas de coordonnées déjà disponibles, ne les invente pas et ne les cherche pas dans la mémoire, '
+        'les documents ou le navigateur. khassoum_account permet de relire le profil si nécessaire. '
+        'Un ancien refus dans l’historique est obsolète. Demande Mon profil uniquement si le canal demandé manque. '
+        'Pour un destinataire externe explicitement indiqué, utilise kchat_send_message. '
+        'Ne confirme un envoi qu’après success=true ; ne relance pas un état incertain.\n')
+
+
+def requested_attachment_mime(u):
+    """A PDF request must never silently select an older picture."""
+    with db() as c:
+        rows=c.execute("SELECT content FROM messages WHERE session=? AND role='user' ORDER BY id DESC LIMIT 30",(u['session'],)).fetchall()
+    text=(rows[0][0] if rows else '').lower()
+    if re.search(r'\bpdf\b',text) and not re.search(r'\b(image|photo|png|jpe?g|vid[eé]o)\b',text):
+        return 'application/pdf'
+    def followup(value):
+        value=unicodedata.normalize('NFKD',value).encode('ascii','ignore').decode().lower()
+        return bool(re.search(r'\b(reessaie|reesaie|reessaye|reessaies|retry|refais|refait|corrige|correction|superpos\w*|chevauche\w*|version|page|document|recommence|reprends)\b',value))
+    if followup(text):
+        for row in rows[1:]:
+            previous=(row[0] or '').lower()
+            if re.search(r'\b(image|photo|png|jpe?g|vid[eé]o)\b',previous):break
+            if re.search(r'\bpdf\b',previous):return 'application/pdf'
+            if not followup(previous):break
+    return None
+
+
+def verified_document_for_delivery(u,f,requested):
+    """Protect the exact validated file and reject a stale file during a document turn."""
+    if f['mime']!='application/pdf':return
+    with db() as c:
+        validated=c.execute("SELECT report FROM document_jobs WHERE owner=? AND file_id=? AND state='completed'",(u['id'],f['id'])).fetchone()
+        turn=c.execute("SELECT id,content FROM messages WHERE session=? AND role='user' ORDER BY id DESC LIMIT 1",(u['session'],)).fetchone()
+        jobs=c.execute('SELECT state,file_id FROM document_jobs WHERE owner=? AND session=? AND turn_id=?',(u['id'],u['session'],turn['id'] if turn else 0)).fetchall()
+    if validated and hashlib.sha256(f['path'].read_bytes()).hexdigest()!=json.loads(validated[0])['sha256']:
+        raise ValueError('Le PDF a changé après validation. Aucun envoi effectué ; crée une nouvelle version validée.')
+    if requested=='application/pdf' and jobs:
+        explicit=bool(turn and (f['id'] in turn['content'] or f['name'].lower() in turn['content'].lower()))
+        accepted={row['file_id'] for row in jobs if row['state']=='completed'}
+        if f['id'] not in accepted and not explicit:
+            raise ValueError('Ce fichier est une ancienne version ou n’a pas passé la validation Documents pour cette demande. Aucun envoi effectué ; utilise uniquement le fichier validé retourné par kchat_document.')
+
+
+def send_to_me(args,native):
+    """The caller cannot override the destination of an account delivery."""
+    if 'recipient' in args:
+        raise ValueError('kchat_send_to_me utilise uniquement le profil connecté, sans recipient.')
+    return send(args,native)
 
 def files(args,native):
     u=identity(native)
@@ -160,7 +232,10 @@ def send_whatsapp(u,text,f):
         endpoint='/send-media'
     else:body['message']=text;endpoint='/send'
     r=httpx.post('http://127.0.0.1:3000'+endpoint,json=body,timeout=90);r.raise_for_status()
-    if r.json().get('success') is not True:raise RuntimeError('WhatsApp delivery failed')
+    receipt=r.json()
+    if receipt.get('success') is not True:raise RuntimeError('WhatsApp delivery failed')
+    import whatsapp_handoff
+    whatsapp_handoff.record(u,text,f,receipt)
 
 def send(args,native):
     u=identity(native);channel=args.get('channel');text=str(args.get('text','')).strip();subject=str(args.get('subject','Ton message KChat')).strip()
@@ -184,9 +259,21 @@ def send(args,native):
             target['phone']=recipient
     if channel=='whatsapp' and not target['phone']:
         return {'success':False,'needs_profile':True,'error':'Ton numéro de téléphone manque. Ouvre Mon profil, renseigne ton numéro au format international et enregistre-le, puis redemande l’envoi.'}
+    if channel=='email' and not target['email']:
+        return {'success':False,'needs_profile':True,'error':'Ton adresse email est indisponible dans le compte. Vérifie Mon profil ; ne devine pas une autre adresse.'}
     if channel=='whatsapp' and not re.fullmatch(r'\+[1-9]\d{7,14}',target['phone']):raise ValueError('Mets à jour ton téléphone dans Mon profil.')
     if len(text)>30000 or len(subject)>200 or '\n' in subject or '\r' in subject:raise ValueError('Message ou objet invalide.')
     f=file_for(u,args['file']) if args.get('file') else None
+    declared=args.get('file_type')
+    expected={'pdf':'application/pdf','image':'image/','video':'video/'}.get(declared)
+    if declared is not None and expected is None:raise ValueError('file_type doit être pdf, image ou video.')
+    requested=requested_attachment_mime(u)
+    if f:
+        for kind in (requested,expected):
+            if kind and not (f['mime'].startswith(kind) if kind.endswith('/') else f['mime']==kind):
+                raise ValueError('Le fichier choisi ne correspond pas au format demandé ('+kind+'). Aucun envoi effectué. Pour un PDF, crée ou exporte le document puis utilise son attachment_id ou latest_pdf ; ne remplace jamais un PDF par une image.')
+        if f['mime']=='application/pdf' and not f['path'].read_bytes()[:5]==b'%PDF-':raise ValueError('Le fichier PDF est invalide. Aucun envoi effectué.')
+        verified_document_for_delivery(u,f,requested or expected)
     if not text and not f:raise ValueError('Texte ou fichier requis.')
     key=str(args.get('request_id',''))
     if not re.fullmatch(r'[a-zA-Z0-9_-]{8,80}',key):raise ValueError('request_id requis (8 à 80 caractères). Réutilise le même identifiant si cet envoi est retenté.')

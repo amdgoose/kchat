@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python -c 'from worker_parity import initialize; initialize(); from hermes_cli.main import main; main()' "$@"

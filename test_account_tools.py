@@ -1,4 +1,5 @@
 import json
+import base64
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -36,6 +37,73 @@ class AccountToolTests(unittest.TestCase):
         self.assertNotIn('site_url',profile)
         self.assertIn('pas du destinataire',profile['instruction'])
 
+    def test_profile_contacts_and_fresh_context_are_account_scoped(self):
+        sid,native=self.session()
+        other=a.secrets.token_hex(16)
+        with a.db() as c:
+            c.execute('INSERT INTO users SELECT ?,?,first,last,?,whatsapp,password,created FROM users WHERE id=?',(other,'other@example.invalid','+12025550143',self.owner))
+            c.execute('INSERT INTO sessions(id,owner,native,title,updated) VALUES (?,?,?,?,?)',('other-contact-'+other,other,'native-'+other,'QA',time.time()))
+        p=t.profile({},native)
+        self.assertEqual(p['email'],self.owner+'@example.invalid')
+        self.assertEqual(p['phone'],self.phone)
+        self.assertFalse(p['send_to_self']['recipient_required'])
+        self.assertEqual(t.profile({},'native-'+other)['phone'],'+12025550143')
+        self.assertIn('"whatsapp_available": true',t.contact_context(native))
+        with a.db() as c:c.execute('UPDATE users SET phone=? WHERE id=?',('',self.owner))
+        self.assertIsNone(t.profile({},native)['phone'])
+        self.assertIn('"whatsapp_available": false',t.contact_context(native))
+        self.assertIn('"whatsapp_available": true',t.contact_context('native-'+other))
+
+    def test_send_to_me_uses_current_profile_and_cannot_override_recipient(self):
+        sid,native=self.session()
+        with a.db() as c:c.execute('UPDATE users SET phone=? WHERE id=?',('+12025550142',self.owner))
+        for channel,transport,field,expected in [('email','send_email','email',self.owner+'@example.invalid'),('whatsapp','send_whatsapp','phone','+12025550142')]:
+            with patch.object(t,transport) as send:
+                args={'channel':channel,'text':'Requested text','request_id':'self-'+channel}
+                self.assertTrue(t.send_to_me(args,native)['success'])
+                self.assertEqual(send.call_args.args[0][field],expected)
+                self.assertTrue(t.send_to_me(args,native)['success'])
+                send.assert_called_once()
+                with self.assertRaises(ValueError):t.send_to_me({**args,'recipient':'someone@example.invalid'},native)
+                with self.assertRaises(ValueError):t.send_to_me(args,'unrelated-session')
+                send.assert_called_once()
+
+    def test_send_to_me_attachment_is_owned_and_missing_phone_is_reported(self):
+        sid,native=self.session()
+        fid=a.secrets.token_hex(24);(a.DATA/'files'/fid).write_text('Requested document')
+        with a.db() as c:
+            c.execute('INSERT INTO files VALUES (?,?,?,?,?,?)',(fid,self.owner,'document.txt','text/plain',18,time.time()))
+        with patch.object(t,'send_email') as send:
+            self.assertTrue(t.send_to_me({'channel':'email','file':fid,'request_id':'self-document'},native)['success'])
+            self.assertEqual(send.call_args.args[-1]['id'],fid)
+            other=a.secrets.token_hex(16)
+            with a.db() as c:
+                c.execute('INSERT INTO users SELECT ?,?,first,last,phone,whatsapp,password,created FROM users WHERE id=?',(other,other+'@example.invalid',self.owner))
+                c.execute('UPDATE files SET owner=? WHERE id=?',(other,fid))
+            with self.assertRaises(ValueError):t.send_to_me({'channel':'email','file':fid,'request_id':'other-document'},native)
+            send.assert_called_once()
+        with a.db() as c:c.execute('UPDATE users SET phone=? WHERE id=?',('',self.owner))
+        with patch.object(t,'send_whatsapp') as send:
+            r=t.send_to_me({'channel':'whatsapp','text':'Hello','request_id':'self-missing'},native)
+            self.assertFalse(r['success']);self.assertTrue(r['needs_profile']);send.assert_not_called()
+
+    def test_chat_injects_current_account_availability_each_turn(self):
+        sid,native=self.session();bodies=[]
+        async def stream(client,upstream,native_id,headers,body):
+            bodies.append(body)
+            yield 'assistant.completed',{'content':'OK'}
+            yield 'run.completed',{}
+        with patch.object(a.chat_stream,'stream',stream),patch.object(a,'model_config',return_value={'default':'test'}),patch.object(a,'headers',return_value={}):
+            r=self.c.post('/api/sessions/'+sid+'/chat',json={'text':'Envoie-moi ce texte par email','files':[],'documents':[]},headers=self.h)
+            self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(len(bodies),1)
+        self.assertIn('CURRENT AUTHENTICATED PROFILE',bodies[0]['system_message'])
+        self.assertIn('"whatsapp_available": true',bodies[0]['system_message'])
+        with a.db() as c:c.execute('UPDATE users SET phone=? WHERE id=?',('',self.owner))
+        with patch.object(a.chat_stream,'stream',stream),patch.object(a,'model_config',return_value={'default':'test'}),patch.object(a,'headers',return_value={}):
+            self.c.post('/api/sessions/'+sid+'/chat',json={'text':'Mon WhatsApp','files':[],'documents':[]},headers=self.h)
+        self.assertIn('"whatsapp_available": false',bodies[1]['system_message'])
+
     def test_owned_media_send_and_deduplication(self):
         sid,native=self.session()
         with tempfile.TemporaryDirectory() as d,patch.object(t,'MEDIA_ROOTS',[Path(d)]):
@@ -60,6 +128,40 @@ class AccountToolTests(unittest.TestCase):
             args={'channel':'whatsapp','text':'hello','request_id':'uncertain-send'}
             self.assertEqual(t.send(args,native)['state'],'uncertain')
             self.assertFalse(t.send(args,native)['success']);send.assert_called_once()
+
+    def test_pdf_request_cannot_send_an_old_image(self):
+        sid,native=self.session()
+        with tempfile.TemporaryDirectory() as folder,patch.object(t,'MEDIA_ROOTS',[Path(folder)]):
+            image=Path(folder)/'chat.png';image.write_bytes(b'old image')
+            t.generated(native,image)
+        with a.db() as c:c.execute('INSERT INTO messages(session,role,content,files,created) VALUES (?,?,?,?,?)',(sid,'user','Tu m’as envoyé le fichier PDF par email ?', '[]',time.time()))
+        with patch.object(t,'send_email') as send:
+            with self.assertRaises(ValueError):t.send_to_me({'channel':'email','file':'latest_file','request_id':'wrong-pdf-send'},native)
+            send.assert_not_called()
+        with a.db() as c:self.assertIsNone(c.execute('SELECT 1 FROM account_deliveries WHERE owner=? AND key=?',(self.owner,'wrong-pdf-send')).fetchone())
+
+    def test_latest_pdf_and_declared_type_select_and_validate_actual_pdf(self):
+        sid,native=self.session()
+        import sandbox_service
+        exported=sandbox_service.export(t.identity(native),{'name':'comparison.pdf','data':base64.b64encode(b'%PDF-1.7\nQA\n%%EOF').decode()})
+        attachment=t.file_for(t.identity(native),exported['attachment_id'])
+        with tempfile.TemporaryDirectory() as folder,patch.object(t,'MEDIA_ROOTS',[Path(folder)]):
+            image=Path(folder)/'chat.png';image.write_bytes(b'later image')
+            t.generated(native,image)
+        self.assertEqual(t.file_for(t.identity(native),'latest_pdf')['id'],attachment['id'])
+        with patch.object(t,'send_email') as send:
+            self.assertTrue(t.send_to_me({'channel':'email','file':'latest_pdf','file_type':'pdf','request_id':'correct-pdf-send'},native)['success'])
+            self.assertEqual(send.call_args.args[-1]['id'],attachment['id'])
+            with self.assertRaises(ValueError):t.send_to_me({'channel':'email','file':'latest_file','file_type':'pdf','request_id':'declared-pdf-send'},native)
+            send.assert_called_once()
+
+    def test_invalid_pdf_header_never_reaches_transport(self):
+        sid,native=self.session()
+        import sandbox_service
+        sandbox_service.export(t.identity(native),{'name':'invalid.pdf','data':base64.b64encode(b'not a PDF').decode()})
+        with patch.object(t,'send_email') as send:
+            with self.assertRaises(ValueError):t.send_to_me({'channel':'email','file':'latest_pdf','file_type':'pdf','request_id':'invalid-pdf-send'},native)
+            send.assert_not_called()
 
     def test_external_destinations_and_recipient_deduplication(self):
         sid,native=self.session()
@@ -125,4 +227,3 @@ class AccountToolTests(unittest.TestCase):
             with patch.object(t,'NATIVE_DB',path):self.assertEqual(t.identity('compressed')['id'],self.owner)
 
 if __name__=='__main__':unittest.main()
-

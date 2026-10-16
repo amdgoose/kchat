@@ -75,7 +75,8 @@ def prefs(owner):
 
 def usage(owner, connection=None):
     if connection is not None:
-        return connection.execute('SELECT coalesce(sum(size),0) FROM files WHERE owner=?',(owner,)).fetchone()[0]+connection.execute('SELECT coalesce(sum(size),0) FROM site_files WHERE owner=?',(owner,)).fetchone()[0]
+        import account_tools
+        return account_tools.occupied(connection,owner)
     with CORE.db() as c:
         return usage(owner,c)
 

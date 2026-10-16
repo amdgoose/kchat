@@ -1,0 +1,4 @@
+name: kchat-whatsapp-handoff
+version: 1.0.0
+description: Resolve direct WhatsApp email-forward requests against KChat delivery receipts.
+author: local

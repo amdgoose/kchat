@@ -49,7 +49,7 @@ def guard(u,tool,args):
     if not run:return
     with account.db() as c:r=c.execute('SELECT state FROM agent_runs WHERE id=? AND owner=?',(run['id'],u['id'])).fetchone()
     if not r or r[0] not in ('starting','running'):raise ValueError('Cette exécution est arrêtée.')
-    if tool in ('khassoum_send','kchat_send_message','kchat_schedule','kchat_reminder'):
+    if tool in ('khassoum_send','kchat_send_message','kchat_send_to_me','kchat_schedule','kchat_reminder'):
         raise ValueError('Les agents de travail ne créent pas d’envois ou de programmations. Retourne ton résultat : le compte principal ou le planificateur assurera la livraison autorisée.')
     if tool=='khassoum_site' and args.get('action')=='publish':raise ValueError('Prépare les fichiers et retourne-les ; la publication appartient à la conversation principale.')
     if tool=='kchat_delegate' and run['kind']=='delegate':raise ValueError('Un sous-agent ne peut pas créer de sous-agents supplémentaires.')

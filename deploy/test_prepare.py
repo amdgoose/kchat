@@ -18,7 +18,7 @@ class PrepareTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             target=prepare.prepare(c,Path(d)/'bundle')
             for p in (target/'app').rglob('*.py'):
-                text=p.read_text();ast.parse(text,filename=str(p))
+                text=p.read_text(encoding='utf-8');ast.parse(text,filename=str(p))
                 self.assertNotIn('/home/arnaud',text,str(p))
                 self.assertNotIn('toure.pro',text,str(p))
             admin=(target/'app/hermes_admin/dashboard/plugin_api.py').read_text()

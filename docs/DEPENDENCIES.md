@@ -35,4 +35,6 @@ Le service GPU et ses modèles restent des dépendances externes. Un autre serve
 
 OCR entièrement local : Tesseract (fra/eng/spa/deu), Poppler et antiword. Bibliothèques Python épinglées dans `requirements.txt`. La recherche RAG utilise SQLite FTS5/BM25 ; aucun service vectoriel externe n’est requis.
 
-Le navigateur et l’exécution privée utilisent l’image `kchat-private-tools:1`, construite depuis `sandbox/Dockerfile`. Un proxy contrôlé autorise uniquement les destinations publiques HTTP(S) ; les réseaux privés et métadonnées sont bloqués. Ne pas publier le port du broker ni monter les données personnelles de l’hôte dans ces conteneurs.
+Le navigateur et l’exécution privée utilisent l’image `kchat-private-tools:browser-proxy-fixed`, construite depuis `sandbox/Dockerfile` après génération de l'archive de code Hermes avec `deploy/package_runtime.py`. Les dépendances du runtime sont épinglées dans `sandbox/runtime-requirements.txt`. Les workers et le résolveur DNS sont ceux de l'image déployée. Un proxy contrôlé et le DNS privé autorisent uniquement les destinations publiques ; les réseaux privés et métadonnées sont bloqués. Ne pas publier le port du broker ni monter les données personnelles de l’hôte dans ces conteneurs.
+
+Les documents PDF utilisent ReportLab et PyMuPDF ; la validation visuelle des pages et celle des images recherchées nécessitent le moteur de vision auxiliaire configuré dans Hermes. Les formats Word/Excel sont produits avec python-docx/openpyxl. Le contrôle visuel ne remplace pas la vérification des faits contenus dans les sources.

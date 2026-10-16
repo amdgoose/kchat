@@ -6,7 +6,7 @@ import re
 # disclose the first half of a path or media marker.
 PRIVATE_REFERENCE = re.compile(
     r'MEDIA\s*:|data:[\w/+.-]*|file:/|sandbox:/'
-    r'|(?<![\w:/])/(?:home|srv|tmp|var|root|mnt|opt|usr|run|etc|Users)/'
+    r'|(?<![\w:/])/(?:home|srv|tmp|var|root|mnt|opt|usr|run|etc|Users|workspace)/'
     r'|(?<!\w)[A-Z]:[\\/]',
     re.IGNORECASE,
 )
