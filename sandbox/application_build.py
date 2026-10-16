@@ -2,14 +2,18 @@
 import argparse,hashlib,json,os,re,shutil,subprocess,sys,zipfile
 from pathlib import Path
 
-EXCLUDED={'.build','.tmp','target','node_modules','.git','.cargo','.venv','__pycache__'}
+EXCLUDED={'.application-job.json','.build','.tmp','target','node_modules','.git','.cargo','.venv','__pycache__'}
 PRIVATE_SUFFIXES={'.key','.pem','.sqlite','.sqlite3','.db','.log'}
 
 
 def command(args,cwd,env,timeout=120):
     process=subprocess.run(args,cwd=cwd,env=env,timeout=timeout,capture_output=True,text=True)
     if process.returncode:
-        raise ValueError(' '.join(args)+' failed:\n'+(process.stdout+process.stderr)[-10000:])
+        # Rust test assertions are stdout; warnings are stderr. Preserve the
+        # actual failure rather than letting a long warning list bury it.
+        error=re.search(r'(?m)^error(?:\[|:)',process.stderr)
+        diagnostic=process.stderr[max(0,error.start()-100):error.start()+4500] if error else process.stderr[-3500:]
+        raise ValueError(' '.join(args)+' failed:\n'+process.stdout[-6500:]+'\n'+diagnostic)
     return process.stdout,process.stderr
 
 
@@ -43,7 +47,7 @@ def build(project,static=False,platform='linux',desktop=False):
     if not (project/'Cargo.lock').exists():command(['cargo','generate-lockfile'],project,env)
     try:out,err=command(['cargo','test','--locked','--color','never'],project,env)
     except ValueError as error:
-        hint=(' Windows UI modules and imports must be inside #[cfg(windows)]; provide a #[cfg(not(windows))] main fallback, and put Windows-only crates in [target.\'cfg(windows)\'.dependencies]. Keep the game engine and its tests platform-independent. Optional dependencies alone do not gate imports. Separate crates/features are not required. Reuse /opt/desktop_scaffold.py --template canvas for keyboard, timer and GDI instead of inventing Win32 bindings.' if platform=='windows' else '')
+        hint=(' Windows UI modules and imports must be inside #[cfg(windows)]; put Windows-only crates in [target.\'cfg(windows)\'.dependencies]. Keep the model and tests platform-independent. Optional dependencies alone do not gate imports.' if platform=='windows' and re.search(r'could not find.*(?:um|shared)|unresolved import.*winapi|cannot find -l(?:user32|gdi32)|failed to resolve.*winapi',str(error)) else '')
         raise ValueError(str(error)+hint) from error
     tests={'summary':[line for line in (out+err).splitlines() if line.startswith('test result:')]}
     target_triple='x86_64-pc-windows-gnu' if platform=='windows' else None

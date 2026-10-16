@@ -40,6 +40,7 @@ import admin_accounts
 import current_time
 import web_sources
 import personal_tools
+import application_agent
 
 BASE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('KCHAT_DATA', '/home/arnaud/HERMES/kchat-data'))
@@ -89,6 +90,7 @@ with db() as c:
 DB.chmod(0o600)
 account_tools.init()
 personal_tools.init()
+application_agent.init()
 
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
@@ -467,6 +469,7 @@ async def delete_session(sid:str,request:Request):
             c.execute('UPDATE agent_jobs SET last_run=NULL WHERE last_run IN (SELECT id FROM agent_runs WHERE parent_session=? AND owner=?)',(sid,u['id']))
             c.execute('DELETE FROM agent_runs WHERE parent_session=? AND owner=?',(sid,u['id']))
             c.execute('DELETE FROM document_jobs WHERE session=? AND owner=?',(sid,u['id']))
+            c.execute('DELETE FROM application_jobs WHERE session=? AND owner=?',(sid,u['id']))
             c.execute('DELETE FROM sessions WHERE id=? AND owner=?',(sid,u['id']))
             for fid in candidates:
                 # Retain library documents and attachments reused by another conversation.
@@ -703,6 +706,7 @@ def output_content(content, owner):
 
 def background_busy(sid):
     with db() as c:
+        if c.execute("SELECT 1 FROM application_jobs WHERE session=? AND state IN ('running','cancel_requested')",(sid,)).fetchone():return True
         return bool(c.execute("SELECT 1 FROM agent_runs WHERE parent_session=? AND (state IN ('starting','running','cancel_requested','stopping') OR delivery='delivering')",(sid,)).fetchone() or c.execute("SELECT 1 FROM document_jobs WHERE session=? AND state IN ('running','cancel_requested')",(sid,)).fetchone())
 
 
@@ -711,6 +715,7 @@ def cancel_children(sid):
         c.execute("UPDATE agent_jobs SET state='paused' WHERE last_run IN (SELECT id FROM agent_runs WHERE parent_session=? AND state IN ('starting','running'))",(sid,))
         c.execute("UPDATE agent_runs SET state='cancel_requested' WHERE parent_session=? AND state IN ('starting','running')",(sid,))
         c.execute("UPDATE document_jobs SET state='cancel_requested',updated=? WHERE session=? AND state='running'",(time.time(),sid))
+        c.execute("UPDATE application_jobs SET state='cancel_requested',updated=? WHERE session=? AND state='running'",(time.time(),sid))
 
 
 @app.post('/api/sessions/{sid}/chat')
@@ -781,6 +786,38 @@ async def chat(sid: str, payload: Chat, request: Request):
                     c.execute('UPDATE sessions SET stats=? WHERE id=?',(json.dumps(stats),sid))
                     c.execute('INSERT INTO message_sources VALUES (?,?)',(message_id,json.dumps(image_citations)))
                 await q.put({'type':'complete','text':final,'files':artifacts,'stats':stats,'sources':image_citations})
+                return
+            if not payload.files and not payload.documents and application_agent.windows_intent(payload.text):
+                await q.put({'type':'status','text':'Création de l’application Windows : génération, tests et compilation…'})
+                bridge_key=(DATA/'tools-bridge.key').read_text().strip()
+                async with httpx.AsyncClient(timeout=960,trust_env=False) as client:
+                    pending=asyncio.create_task(client.post('http://127.0.0.1:9121/applications/create',headers={'X-KChat-Tools':bridge_key},json={'native':s['native'],'args':{}}))
+                    previous_phase=''
+                    try:
+                        while not pending.done():
+                            await asyncio.wait({pending},timeout=5)
+                            with db() as c:job=c.execute('SELECT phase FROM application_jobs WHERE owner=? AND session=? AND created>=? ORDER BY created DESC LIMIT 1',(u['id'],sid,artifact_start)).fetchone()
+                            if job and job['phase']!=previous_phase:
+                                previous_phase=job['phase'];await q.put({'type':'status','text':previous_phase})
+                        response=await pending;response.raise_for_status();result=response.json()
+                    finally:
+                        if not pending.done():pending.cancel()
+                artifacts=[];stats={'seconds':round(time.monotonic()-start,1),'workflow':'native_windows_application'}
+                if result.get('success'):
+                    report=result['report'];artifacts=account_tools.artifacts(sid,artifact_start)
+                    if result['attachment_id'] not in {f['id'] for f in artifacts}:raise RuntimeError('Application ZIP missing')
+                    final='Application Windows native créée et jointe : **'+report['title']+'**.\n\n'+report['summary']+'\n\n'+str(report['model_tests_passed'])+' tests métier réussis ; compilation Windows et contrôles du binaire validés. Le ZIP contient les sources et le `.exe`. L’interface Windows n’a pas été testée visuellement sur ce serveur Linux.'
+                    calls=report.get('model_calls',[])
+                    if calls:stats['model']=calls[-1]['model']
+                    for k,alias in (('input_tokens','prompt_tokens'),('output_tokens','completion_tokens'),('total_tokens','total_tokens')):stats[k]=sum(call.get('tokens',{}).get(k,call.get('tokens',{}).get(alias,0)) for call in calls)
+                    stats['build_attempts']=report['attempts']
+                else:final='La création de l’application n’a pas abouti aux contrôles. Aucun exécutable non validé ni ancien fichier n’a été livré. Les sources de la tentative sont conservées dans ton espace privé.'
+                final=public_final_text(final)
+                import web_image_lookup
+                await asyncio.to_thread(web_image_lookup.record_turn,HOME/'state.db',s['native'],payload.text,final)
+                message_id=save_message(sid,'assistant',final,artifacts);saved=True;completed=True
+                with db() as c:c.execute('UPDATE sessions SET stats=? WHERE id=?',(json.dumps(stats),sid))
+                await q.put({'type':'complete','text':final,'files':artifacts,'stats':stats,'sources':[]})
                 return
             language=features.prefs(u['id'])['language']
             body['system_message'] += '\nLangue préférée : '+features.LANGUAGES[language]+'. Réponds dans cette langue, sauf demande explicite contraire.'

@@ -71,3 +71,5 @@ Backend tests use a temporary database and mocked delivery transports. Live chec
 No passwords, API tokens, `.env` files, user accounts, conversation histories, user documents, or generated media are included. Connection credentials are configured separately on the server. Example domains and identifiers are not secrets.
 
 KChat's source is maintained in this private repository for Khassoum Corporation; no additional public distribution license is granted here. Third-party components retain their own licenses, including Markdown-it (`static/vendor/markdown-it.LICENSE`) and Hermes in its upstream repository.
+
+Windows application requests use a dedicated Qwen generation, compilation, repair and functional replay pipeline. Sources and a native `.exe` are exported together only after checks pass. See [the Windows pipeline](docs/DEPENDENCIES.md#parcours-générique-de-création-dapplications-windows) for its scope and validation limits.

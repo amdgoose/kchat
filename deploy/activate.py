@@ -44,7 +44,7 @@ def main():
                  plugins={'enabled':['kchat-account'],'entries':{'kchat-account':{'allow_tool_override':True}}},
                  memory={'memory_enabled':False},nous={'guest':False},
                  tools={'connectors':{'enabled':False},'tool_search':{'enabled':'on','eager':[
-                     'kchat_document','kchat_generate_image','kchat_generate_video','kchat_browser',
+                     'kchat_application','kchat_document','kchat_generate_image','kchat_generate_video','kchat_browser',
                      'kchat_workspace','kchat_execute','kchat_send_to_me','khassoum_site',
                      'kchat_hermes','skill_manage']}},api_server={'max_concurrent_runs':6})
     for path in (root,data,root/'media',root/'media/media/kchat',root/'sites',profile,profile/'workspace'):
@@ -79,7 +79,7 @@ def main():
     env={**os.environ,'HERMES_HOME':str(profile),'PYTHONPATH':str(repo),'KCHAT_MAIL_ENV':str(root/'mail.env')}
     subprocess.run([c['python'],'-c','import app'],cwd=work,env=env,check=True)
     if args.start:
-        subprocess.run(['docker','image','inspect','kchat-private-tools:tetris-desktop'],stdout=subprocess.DEVNULL,check=True)
+        subprocess.run(['docker','image','inspect','kchat-private-tools:application-pipeline-v5'],stdout=subprocess.DEVNULL,check=True)
         sys.path.insert(0,str(repo))
         from gateway.control_socket import rescan_gateway_profiles,reload_gateway_plugins
         rescan_gateway_profiles(home);reload_gateway_plugins(home,profile_home=profile)

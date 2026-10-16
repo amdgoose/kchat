@@ -35,6 +35,12 @@ def inline_image_requested(native):
                 and re.search(r'affich|montr|\bici\b|\bjoin|\bshow\b|\bdisplay\b|\battach',text))
 def workspace(args,native):return call('file',args,native)
 
+def application(args,native):
+    account.identity(native)
+    key=(account.DATA/'tools-bridge.key').read_text().strip()
+    response=httpx.post('http://127.0.0.1:9121/applications/create',headers={'X-KChat-Tools':key},json={'native':native,'args':args},timeout=960)
+    response.raise_for_status();return response.json()
+
 
 def document(args,native):
     account.identity(native)

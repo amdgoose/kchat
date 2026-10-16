@@ -20,13 +20,14 @@ import server_access
 import personal_tools as personal
 import agent_jobs
 import document_agent
+import application_agent
 import runtime_state
 import native_capabilities
 import socketserver
 from public_proxy import Server,Handler,public_addresses
 
 ROOT=account.DATA/'sandboxes'
-IMAGE='kchat-private-tools:tetris-desktop'
+IMAGE='kchat-private-tools:application-pipeline-v5'
 MAX_BOXES=6
 boxes={};locks={};catalog_lock=threading.RLock()
 KEY=account.DATA/'tools-bridge.key'
@@ -262,6 +263,7 @@ def maintenance(stop_event):
 async def lifespan(app):
     personal.init();agent_jobs.init();ROOT.mkdir(parents=True,exist_ok=True,mode=0o700)
     document_agent.init();document_agent.recover()
+    application_agent.init();application_agent.recover()
     runtime_state.init()
     # Only remove containers explicitly labelled as owned by this service.
     old=docker(['ps','-aq','--filter','label=kchat.private-tools=1'],timeout=15).stdout.decode().split()
@@ -327,6 +329,17 @@ async def create_document(request:Request):
         logging.getLogger('kchat.documents').exception('Document creation failed')
         return {'success':False,'error':'Documents est temporairement indisponible. Aucun fichier n’a été livré.'}
 
+@app.post('/applications/create')
+async def create_application(request:Request):
+    authorize(request)
+    if int(request.headers.get('Content-Length','0'))>20000:raise HTTPException(413,'Demande trop longue.')
+    payload=await request.json()
+    try:return await application_agent.create(payload.get('args',{}),payload.get('native'))
+    except ValueError as error:return {'success':False,'error':str(error)}
+    except Exception:
+        logging.getLogger('kchat.applications').exception('Application creation failed')
+        return {'success':False,'error':'La création de l’application n’a pas abouti. Aucun ancien binaire n’a été livré.'}
+
 @app.post('/hermes/call')
 async def hermes_call(request:Request):
     authorize(request)
@@ -354,6 +367,7 @@ async def delete(request:Request):
     with account.db() as c:
         if not c.execute('SELECT 1 FROM admin_deletions WHERE owner=?',(owner,)).fetchone():raise HTTPException(409,'Suppression du compte non engagée.')
         c.execute("UPDATE document_jobs SET state='cancel_requested',updated=? WHERE owner=? AND state='running'",(time.time(),owner))
+        c.execute("UPDATE application_jobs SET state='cancel_requested',updated=? WHERE owner=? AND state='running'",(time.time(),owner))
     try:await agent_jobs.cancel_owner(owner)
     except ValueError as e:raise HTTPException(409,str(e))
     def cleanup():
