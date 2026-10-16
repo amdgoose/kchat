@@ -15,8 +15,11 @@ ready=False
 lock=threading.Lock()
 original={}
 PROXY_ENV=('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy','NO_PROXY','no_proxy')
+BUILD_ENV={'CARGO_HOME':'/workspace/.cargo','CARGO_TARGET_DIR':'/workspace/.build/cargo','TMPDIR':'/workspace/.tmp'}
 
 def configure_network(home):
+    os.environ.update(BUILD_ENV)
+    Path(BUILD_ENV['TMPDIR']).mkdir(parents=True,exist_ok=True,mode=0o700)
     # These values are transport settings, not credentials. Hermes' native
     # execute_code scrubber admits them only through explicit passthrough.
     for key in PROXY_ENV:os.environ[key]='127.0.0.1,localhost,::1' if key.lower()=='no_proxy' else 'http://127.0.0.1:8080'
@@ -24,11 +27,11 @@ def configure_network(home):
     config=home/'config.yaml';cfg=yaml.safe_load(config.read_text()) or {}
     terminal=cfg.setdefault('terminal',{})
     previous=terminal.get('env_passthrough',[])
-    allowed=set(previous if isinstance(previous,list) else [])|set(PROXY_ENV)
+    allowed=set(previous if isinstance(previous,list) else [])|set(PROXY_ENV)|set(BUILD_ENV)
     if set(previous if isinstance(previous,list) else [])!=allowed:
         terminal['env_passthrough']=sorted(allowed);config.write_text(yaml.safe_dump(cfg,sort_keys=False));config.chmod(0o600)
     from tools.env_passthrough import register_env_passthrough
-    register_env_passthrough(PROXY_ENV)
+    register_env_passthrough((*PROXY_ENV,*BUILD_ENV))
 
 def remote(name,args):
     if name in REMOTE_TOOLS:
@@ -167,6 +170,8 @@ def state_export():
                 relative=file.relative_to(root)
                 if not file.is_file() or file.is_symlink() or not file.resolve().is_relative_to(root.resolve()):continue
                 if '__pycache__' in relative.parts:continue
+                if label=='workspace' and any(part in ('.build','.tmp','target','node_modules') for part in relative.parts):continue
+                if label=='workspace' and relative.parts[0]=='.cargo' and any(part in ('registry','git') for part in relative.parts[1:]):continue
                 if label=='home' and relative.parts[0] in ('cache','logs','generated-images','generated-videos'):continue
                 if file.name.endswith(('-wal','-shm')):continue
                 size+=file.stat().st_size
@@ -194,7 +199,7 @@ def state_import(data):
             if not target.resolve().is_relative_to(root.resolve()):raise ValueError('Chemin interdit dans l’état privé.')
         for member in members:
             parts=Path(member.name).parts;root=home if parts[0]=='home' else Path('/workspace');target=root/Path(*parts[1:])
-            target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(archive.extractfile(member).read());target.chmod(0o600)
+            target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(archive.extractfile(member).read());target.chmod(0o700 if member.mode & 0o111 else 0o600)
     return {'restored':True}
 
 def file_bytes(path):

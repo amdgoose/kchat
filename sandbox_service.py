@@ -26,7 +26,7 @@ import socketserver
 from public_proxy import Server,Handler,public_addresses
 
 ROOT=account.DATA/'sandboxes'
-IMAGE='kchat-private-tools:browser-proxy-fixed'
+IMAGE='kchat-private-tools:applications'
 MAX_BOXES=6
 boxes={};locks={};catalog_lock=threading.RLock()
 KEY=account.DATA/'tools-bridge.key'
@@ -102,9 +102,9 @@ def ensure(owner):
             docker(['run','-d','--name',name,'--label','kchat.private-tools=1','--network','none','--read-only','--init',
                 '--dns','127.0.0.1','--sysctl','net.ipv4.ip_unprivileged_port_start=0',
                 '--user',str(os.getuid())+':'+str(os.getgid()),'--cap-drop=ALL','--security-opt=no-new-privileges',
-                '--pids-limit','256','--memory','1536m','--cpus','1.5','--log-driver','none',
+                '--pids-limit','256','--memory','3072m','--cpus','2','--log-driver','none',
                 '--tmpfs','/tmp:rw,nosuid,nodev,size=256m,mode=1777',
-                '--tmpfs','/workspace:rw,exec,nosuid,nodev,size=128m,mode=1777',
+                '--tmpfs','/workspace:rw,exec,nosuid,nodev,size=768m,mode=1777',
                 '--mount','type=bind,source=/home/arnaud/.hermes/hermes-agent/skills,target=/opt/hermes-skills/bundled,readonly',
                 '--mount','type=bind,source=/home/arnaud/.hermes/hermes-agent/optional-skills,target=/opt/hermes-skills/optional,readonly',
                 '--mount','type=bind,source='+str(path)+',target=/proxy,readonly',IMAGE],timeout=40)

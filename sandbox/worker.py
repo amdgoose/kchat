@@ -102,7 +102,8 @@ def execute(a):
     timeout=min(90,max(1,int(a.get('timeout',60))))
     # Keep a minimal child environment, with the same private egress transport
     # used by Chromium and native Hermes. No host credentials are inherited.
-    environment={'PATH':'/workspace/.tools/bin:/usr/local/bin:/usr/bin:/bin','HOME':'/tmp/home','LANG':'C.UTF-8','PYTHONDONTWRITEBYTECODE':'1','PYTHONPATH':'/workspace/.packages','PIP_TARGET':'/workspace/.packages'}
+    environment={'PATH':'/workspace/.tools/bin:/usr/local/bin:/usr/bin:/bin','HOME':'/tmp/home','LANG':'C.UTF-8','PYTHONDONTWRITEBYTECODE':'1','PYTHONPATH':'/workspace/.packages','PIP_TARGET':'/workspace/.packages',**worker_parity.BUILD_ENV}
+    Path(environment['TMPDIR']).mkdir(parents=True,exist_ok=True,mode=0o700)
     for key in worker_parity.PROXY_ENV:
         environment[key]='127.0.0.1,localhost,::1' if key.lower()=='no_proxy' else 'http://127.0.0.1:8080'
     with tempfile.TemporaryFile() as output:

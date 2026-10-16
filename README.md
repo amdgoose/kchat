@@ -4,6 +4,8 @@ KChat is a private, multi-user web interface powered by **Hermes Agent**. This r
 
 ## Features
 
+- Application projects with preinstalled Rust/Cargo, C/C++, Python and Node.js tooling; compile/test/export workflows and preserved executable permissions.
+
 - Dedicated document generation with PDF rendering checks and Word/Excel support.
 - Account-private Hermes runtime, official bundled and optional skills, native tool compatibility, and compact tool discovery.
 - Browser DNS and outbound HTTP proxy support inside isolated containers; verified website image download and inline delivery.
