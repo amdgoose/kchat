@@ -79,7 +79,7 @@ def main():
     env={**os.environ,'HERMES_HOME':str(profile),'PYTHONPATH':str(repo),'KCHAT_MAIL_ENV':str(root/'mail.env')}
     subprocess.run([c['python'],'-c','import app'],cwd=work,env=env,check=True)
     if args.start:
-        subprocess.run(['docker','image','inspect','kchat-private-tools:applications'],stdout=subprocess.DEVNULL,check=True)
+        subprocess.run(['docker','image','inspect','kchat-private-tools:windows'],stdout=subprocess.DEVNULL,check=True)
         sys.path.insert(0,str(repo))
         from gateway.control_socket import rescan_gateway_profiles,reload_gateway_plugins
         rescan_gateway_profiles(home);reload_gateway_plugins(home,profile_home=profile)

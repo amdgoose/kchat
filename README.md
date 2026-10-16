@@ -4,6 +4,8 @@ KChat is a private, multi-user web interface powered by **Hermes Agent**. This r
 
 ## Features
 
+- Rust Windows x86_64 cross-compilation with separate .exe ZIPs, DLL checks, and explicit build-versus-execution validation reports.
+
 - Application projects with preinstalled Rust/Cargo, C/C++, Python and Node.js tooling; compile/test/export workflows and preserved executable permissions.
 
 - Dedicated document generation with PDF rendering checks and Word/Excel support.

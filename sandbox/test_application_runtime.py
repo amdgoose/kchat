@@ -33,6 +33,24 @@ class ApplicationRuntimeTests(unittest.TestCase):
             page.locator('button').click()
             self.assertEqual(page.locator('button').inner_text(),'CLICK_OK')
             browser.close()
+    def test_windows_executable_and_separate_archive(self):
+        import application_build,zipfile
+        project=Path('/workspace/windows-check');(project/'src').mkdir(parents=True)
+        (project/'Cargo.toml').write_text('[package]\nname="windows-check"\nversion="0.1.0"\nedition="2021"\n')
+        (project/'src/main.rs').write_text('fn main(){println!("WINDOWS_BINARY_OK");}\n#[test] fn arithmetic(){assert_eq!(2+2,4);}\n')
+        (project/'README.md').write_text('Run the executable for your operating system.')
+        linux=application_build.build(project,static=True)
+        windows=application_build.build(project,platform='windows')
+        self.assertNotEqual(linux['archive'],windows['archive'])
+        self.assertTrue(Path(linux['archive']).exists())
+        self.assertEqual(windows['tests']['windows_test_compilation'],'passed')
+        self.assertIn('not performed',windows['tests']['windows_execution'])
+        with zipfile.ZipFile(windows['archive']) as archive:
+            names=archive.namelist();exe='windows-check/dist/windows-x86_64/windows-check.exe'
+            self.assertIn(exe,names);self.assertEqual(archive.read(exe)[:2],b'MZ')
+            self.assertNotIn('windows-check/dist/windows-check',names)
+            self.assertIn('windows-check/README-WINDOWS.txt',names)
+            self.assertEqual(json.loads(archive.read('windows-check/BUILD-INFO.json'))['platform'],'windows')
     def test_rust_compile_run_and_static_link(self):
         result=worker.execute({'language':'shell','timeout':90,'code':'''set -eu
 mkdir -p /workspace/rust-check/src /workspace/.tmp
