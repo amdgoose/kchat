@@ -1,5 +1,7 @@
 """Data-only PDF templates and machine-verifiable layout/content checks."""
 from collections import Counter
+from functools import lru_cache
+import io
 import hashlib
 from html import escape, unescape
 import json
@@ -17,12 +19,51 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
 
-VERSION='1.0'
+VERSION='1.1'
 MAX_PAGES=40
 BLUE=colors.HexColor('#163452')
 INK=colors.HexColor('#203047')
 MUTED=colors.HexColor('#546579')
 URL_PATTERN=r'https?://[^\s<>)]+'
+EMOJI_PATTERN=re.compile(r'[\U0001f000-\U0001faff\u2600-\u27bf](?:[\ufe0e\ufe0f]|[\U0001f3fb-\U0001f3ff])?(?:\u200d[\U0001f000-\U0001faff\u2600-\u27bf][\ufe0e\ufe0f]?)*')
+
+
+@lru_cache(maxsize=256)
+def emoji_image(symbol):
+    """Use installed color glyphs; a readable name is the portable fallback."""
+    from PIL import Image,ImageDraw,ImageFont
+    path=Path('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf')
+    if not path.is_file():return None
+    try:
+        font=ImageFont.truetype(str(path),109)
+        bounds=font.getbbox(symbol);width=max(1,bounds[2]-bounds[0]);height=max(1,bounds[3]-bounds[1])
+        picture=Image.new('RGBA',(width+4,height+4))
+        ImageDraw.Draw(picture).text((2-bounds[0],2-bounds[1]),symbol,font=font,embedded_color=True)
+        output=io.BytesIO();picture.save(output,format='PNG')
+        return output.getvalue()
+    except (OSError,ValueError):return None
+
+
+def emoji_text(symbol):
+    return '['+' '.join(unicodedata.name(char,'symbol').lower() for char in symbol if unicodedata.category(char)!='Cf' and char not in '\ufe0e\ufe0f')+']'
+
+
+def extracted_source(text):
+    # Embedded images have no text layer. A fontless host uses a visible label.
+    return EMOJI_PATTERN.sub(lambda m:'' if emoji_image(m.group()) else emoji_text(m.group()),plain(text))
+
+
+def content_units(blocks):
+    for block in blocks:
+        if block['kind']=='table':
+            for row in [block['headers'],*block['rows']]:yield from row
+        elif block['kind']=='list':yield from block['items']
+        else:yield block['text']
+
+
+def layout_text(text):
+    # Compare letters, digits and punctuation in order, allowing only layout whitespace.
+    return re.sub(r'\s+','',unicodedata.normalize('NFKC',text).replace('\u00ad','')).casefold()
 
 
 def plain(text):
@@ -115,17 +156,27 @@ def register_fonts():
     raise ValueError('Police Unicode du gabarit indisponible.')
 
 
-def markup(text):
+def markup(text,asset_dir=None):
     value=escape(plain(text))
     # The renderer owns every tag. Caller markup is never executed or interpreted.
     value=re.sub('('+URL_PATTERN+')',lambda m:'<link href="'+m.group(1)+'" color="#265f8f">'+m.group(1)+'</link>',value)
+    def symbol(match):
+        image=emoji_image(match.group())
+        if image and asset_dir is not None:
+            directory=Path(asset_dir);directory.mkdir(parents=True,exist_ok=True,mode=0o700)
+            asset=directory/(hashlib.sha256(image).hexdigest()+'.png')
+            if not asset.exists():asset.write_bytes(image);asset.chmod(0o600)
+            return '<img src="'+escape(str(asset),quote=True)+'" width="11" height="11" valign="middle"/>'
+        return escape(emoji_text(match.group()))
+    value=EMOJI_PATTERN.sub(symbol,value)
     return value.replace('\n','<br/>')
 
 
 def render_pdf(plan,blocks,path,attempt=0):
     validate_plan(plan,blocks);register_fonts();path=Path(path);path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    def format_text(text):return markup(text,path.parent/'emoji-assets')
     glyphs=pdfmetrics.getFont('DocSans').face.charToGlyph
-    missing={character for text in [plan['title'],plan['subtitle'],*(block_text(block) for block in blocks)] for character in text if not character.isspace() and ord(character) not in glyphs}
+    missing={character for text in [plan['title'],plan['subtitle'],*(group['heading'] for group in plan['groups']),*(block_text(block) for block in blocks)] for character in EMOJI_PATTERN.sub('',text) if not character.isspace() and ord(character) not in glyphs}
     if missing:raise ValueError('Le gabarit ne dispose pas de glyphes pour : '+''.join(sorted(missing))[:20])
     page_size=landscape(A4) if plan['orientation']=='landscape' else A4
     doc=SimpleDocTemplate(str(path),pagesize=page_size,leftMargin=18*mm,rightMargin=18*mm,topMargin=22*mm,bottomMargin=22*mm,
@@ -137,22 +188,22 @@ def render_pdf(plan,blocks,path,attempt=0):
     cell=ParagraphStyle('DocCell',parent=body,fontSize=9.2,leading=12.8,spaceAfter=0)
     headcell=ParagraphStyle('DocHeadCell',parent=cell,fontName='DocSans-Bold',textColor=colors.white)
     source=ParagraphStyle('DocSource',parent=body,fontSize=8.8,leading=12.5,spaceAfter=8)
-    story=[Paragraph(markup(plan['title']),title)]
-    if plan['subtitle']:story.append(Paragraph(markup(plan['subtitle']),subtitle))
+    story=[Paragraph(format_text(plan['title']),title)]
+    if plan['subtitle']:story.append(Paragraph(format_text(plan['subtitle']),subtitle))
     by_id={b['id']:b for b in blocks}
     for group in plan['groups']:
         grouped=[by_id[key] for key in group['block_ids']]
-        if group['heading'] and grouped[0]['kind']!='heading':story.append(Paragraph(markup(group['heading']),heading))
+        if group['heading'] and grouped[0]['kind']!='heading':story.append(Paragraph(format_text(group['heading']),heading))
         for block in grouped:
-            if block['kind']=='heading':story.append(Paragraph(markup(block['text']),heading))
-            elif block['kind']=='paragraph':story.append(Paragraph(markup(block['text']),source if block['text'].startswith('[S') else body))
+            if block['kind']=='heading':story.append(Paragraph(format_text(block['text']),heading))
+            elif block['kind']=='paragraph':story.append(Paragraph(format_text(block['text']),source if block['text'].startswith('[S') else body))
             elif block['kind']=='list':
-                for item in block['items']:story.append(Paragraph(markup(item),body,bulletText='-'))
+                for item in block['items']:story.append(Paragraph(format_text(item),body,bulletText='-'))
             elif block['kind']=='table':
                 n=len(block['headers']);weights=[.23]+[(.77/(n-1))]*(n-1)
                 if n>3:weights=[1/n]*n
                 widths=[doc.width*weight for weight in weights]
-                data=[[Paragraph(markup(text),headcell if i==0 else cell) for text in row] for i,row in enumerate([block['headers'],*block['rows']])]
+                data=[[Paragraph(format_text(text),headcell if i==0 else cell) for text in row] for i,row in enumerate([block['headers'],*block['rows']])]
                 table=Table(data,colWidths=widths,repeatRows=1,hAlign='LEFT',splitByRow=1)
                 table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),BLUE),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f1f5f9')]),
                     ('LINEBELOW',(0,0),(-1,0),.4,BLUE),('GRID',(0,1),(-1,-1),.3,colors.HexColor('#d5dee9')),
@@ -175,10 +226,11 @@ def render_pdf(plan,blocks,path,attempt=0):
 def validate_pdf(path,blocks,preview_dir):
     path=Path(path);preview_dir=Path(preview_dir);preview_dir.mkdir(parents=True,exist_ok=True,mode=0o700)
     if not path.read_bytes().startswith(b'%PDF-'):raise ValueError('Signature PDF invalide.')
-    pdf=fitz.open(path);issues=[];texts=[];previews=[];min_font=100
+    pdf=fitz.open(path);issues=[];texts=[];body_texts=[];previews=[];min_font=100
     if not 1<=len(pdf)<=MAX_PAGES:raise ValueError('Le document dépasse la limite de 40 pages.')
     for number,page in enumerate(pdf,1):
         texts.append(page.get_text(sort=False));lines=[]
+        body_texts.append(page.get_text(clip=fitz.Rect(0,17*mm,page.rect.width,page.rect.height-17*mm),sort=False))
         for block in page.get_text('dict')['blocks']:
             for line in block.get('lines',[]):
                 spans=[span for span in line['spans'] if span['text'].strip()]
@@ -207,8 +259,18 @@ def validate_pdf(path,blocks,preview_dir):
     actual_links={link['uri'] for page in pdf for link in page.get_links() if link.get('uri')}
     missing_links=expected_links-actual_links
     if missing_links:issues.append('Liens sources absents ou incomplets : '+', '.join(sorted(missing_links)))
-    expected=Counter(words(re.sub(URL_PATTERN,'',source_text)));actual=Counter(words('\n'.join(texts)))
-    missing=expected-actual
+    expected=Counter(words(re.sub(URL_PATTERN,'',source_text)))
+    # A word can wrap across several spans or pages. Word counters misclassify
+    # e.g. "node-inspect-debugger" as lost. Match each complete source cell/item
+    # in reading order, ignoring whitespace only; omissions and duplicates fail.
+    actual=layout_text(''.join(body_texts));cursor=0;missing=Counter()
+    for unit in content_units(blocks):
+        wanted=layout_text(extracted_source(unit))
+        if not wanted:continue
+        found=actual.find(wanted,cursor)
+        if found<0:
+            missing.update(words(unit))
+        else:cursor=found+len(wanted)
     if missing:issues.append('Contenu source manquant dans le PDF : '+', '.join(list(missing)[:12]))
     report={'ok':not issues,'pages':len(pdf),'minimum_body_font_pt':round(min_font,2),'source_blocks':len(blocks),'source_words':sum(expected.values()),'missing_source_words':dict(missing),'issues':sorted(set(issues)),
         'source_links':len(expected_links),'missing_source_links':sorted(missing_links),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'previews':previews,'renderer_version':VERSION}
