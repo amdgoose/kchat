@@ -2,6 +2,6 @@
   "date": "2026-10-16",
   "source": "deployed KChat application; private runtime scripts extracted from immutable image",
   "hermes_commit": "09fbc27a4a9380d44d0ceda51f4da03fa27b18b8",
-  "runtime_image": "kchat-private-tools:windows",
-  "runtime_image_id": "sha256:cdc1a1ad8050bf930d4ff42b267ac972d0f7cc04da2219a8c08f9b73be2e762a"
+  "runtime_image": "kchat-private-tools:native-desktop",
+  "runtime_image_id": "sha256:09b62caa1282f5d19cbe281dda639de00392cf5abb787c897b53a6ee7de416c3"
 }

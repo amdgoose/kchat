@@ -24,3 +24,6 @@ ENTRYPOINT ["python", "/opt/worker.py", "serve"]
 COPY install_rust_windows.py /opt/install_rust_windows.py
 RUN python /opt/install_rust_windows.py
 ENV CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc-posix
+
+COPY desktop_scaffold.py /opt/desktop_scaffold.py
+COPY desktop-templates /opt/desktop-templates
