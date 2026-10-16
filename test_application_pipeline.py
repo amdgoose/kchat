@@ -115,6 +115,12 @@ class PipelineTests(unittest.TestCase):
   self.assertTrue(bodies[0]['chat_template_kwargs']['enable_thinking'])
   self.assertFalse(bodies[1]['chat_template_kwargs']['enable_thinking'])
   self.assertEqual(bodies[0]['messages'],bodies[1]['messages'])
+ def test_requested_keyboard_entry_cannot_be_omitted_from_review(self):
+  request='Calculatrice Windows avec saisie clavier et souris'
+  mouse={'accepted':True,'issues':[],'scenarios':[{'events':'B 1\nB +\nB 2\nB =\nKEY ESCAPE'}]}
+  self.assertIn('keyboard input',agent.coverage_error(request,mouse))
+  mouse['scenarios'].append({'events':'TYPE 12\nB +\nTYPE 3\nKEY ENTER'})
+  self.assertEqual(agent.coverage_error(request,mouse),'')
  def test_cancelled_job_closes_inflight_model_request(self):
   closed=[]
   class Client:
