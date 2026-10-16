@@ -7,6 +7,24 @@ class ApplicationRuntimeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         Path('/workspace/.tmp').mkdir(parents=True,exist_ok=True,mode=0o700)
+    def test_application_package_contains_sources_and_executable_without_private_files(self):
+        import application_build,zipfile
+        project=Path('/workspace/package-check');(project/'src').mkdir(parents=True)
+        (project/'Cargo.toml').write_text('[package]\nname="package-check"\nversion="0.1.0"\nedition="2021"\n')
+        (project/'src/main.rs').write_text('fn main(){println!("PACKAGE_OK");}\n#[test] fn arithmetic(){assert_eq!(2+2,4);}\n')
+        (project/'README.md').write_text('Run chmod +x dist/package-check then ./dist/package-check.')
+        (project/'.env').write_text('PRIVATE_TEST_FIXTURE')
+        result=application_build.build(project,static=True)
+        self.assertTrue(result['success']);self.assertTrue(result['tests']['summary'])
+        with zipfile.ZipFile(result['archive']) as archive:
+            names=archive.namelist()
+            self.assertIn('package-check/Cargo.lock',names)
+            self.assertIn('package-check/README.md',names)
+            self.assertIn('package-check/src/main.rs',names)
+            self.assertNotIn('package-check/.env',names)
+            self.assertTrue(archive.getinfo('package-check/dist/package-check').external_attr >> 16 & 0o111)
+        self.assertEqual(subprocess.check_output([str(project/'dist/package-check')],text=True).strip(),'PACKAGE_OK')
+        with self.assertRaises(ValueError):application_build.build('/tmp/outside-project')
     def test_playwright_default_chromium_launch(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:

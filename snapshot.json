@@ -3,5 +3,5 @@
   "source": "deployed KChat application; private runtime scripts extracted from immutable image",
   "hermes_commit": "09fbc27a4a9380d44d0ceda51f4da03fa27b18b8",
   "runtime_image": "kchat-private-tools:applications",
-  "runtime_image_id": "sha256:c0dd2fe5b08c7ac23f1d152cc34308942751d6567e58e8b0e240e5c9452fb9d3"
+  "runtime_image_id": "sha256:1238083f4baa876e073c685dca3444494cc6c7ee86e402f826703c1f17b25030"
 }

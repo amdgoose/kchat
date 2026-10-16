@@ -15,6 +15,7 @@ COPY worker.py worker_parity.py private_dns.py /opt/
 COPY native-schemas.json /opt/native-schemas.json
 ENV CARGO_HOME=/workspace/.cargo CARGO_TARGET_DIR=/workspace/.build/cargo TMPDIR=/workspace/.tmp PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 COPY configure_playwright.py /opt/configure_playwright.py
+COPY application_build.py /opt/application_build.py
 RUN python /opt/configure_playwright.py
 ENV HOME=/tmp/home HERMES_HOME=/tmp/home/.hermes PYTHONPATH=/opt:/opt/hermes-agent:/workspace/.packages PYTHONDONTWRITEBYTECODE=1 HTTP_PROXY=http://127.0.0.1:8080 HTTPS_PROXY=http://127.0.0.1:8080 NO_PROXY=127.0.0.1,localhost PIP_TARGET=/workspace/.packages npm_config_proxy=http://127.0.0.1:8080 npm_config_https_proxy=http://127.0.0.1:8080 npm_config_prefix=/workspace/.tools PATH=/workspace/.tools/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
 WORKDIR /workspace
