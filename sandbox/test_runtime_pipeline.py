@@ -2,10 +2,16 @@ import json,subprocess,unittest,zipfile
 from pathlib import Path
 from desktop_scaffold import scaffold
 from application_project import apply
-from application_smoke import run as smoke,expand_events,scoped_text
+from application_smoke import run as smoke,expand_events,scoped_text,matches_expected_text
 from application_build import command
 
 class RuntimePipelineTests(unittest.TestCase):
+ def test_numeric_expectations_cannot_match_part_of_a_wrong_value(self):
+  self.assertFalse(matches_expected_text('46','146'))
+  self.assertFalse(matches_expected_text('46','-46'))
+  self.assertFalse(matches_expected_text('46','46.1'))
+  self.assertTrue(matches_expected_text('46','Résultat : 46'))
+  self.assertTrue(matches_expected_text('-46','Résultat : -46'))
  def test_numeric_button_label_cannot_pass_a_result_display_assertion(self):
   records=[(10,10,'2'),(100,100,'3')]
   result=scoped_text(records,[0,0,100,50])

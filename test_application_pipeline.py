@@ -114,12 +114,16 @@ class PipelineTests(unittest.TestCase):
   self.assertTrue(assessment['accepted']);self.assertEqual(len(bodies),2)
   self.assertTrue(bodies[0]['chat_template_kwargs']['enable_thinking'])
   self.assertFalse(bodies[1]['chat_template_kwargs']['enable_thinking'])
-  self.assertEqual(bodies[0]['messages'],bodies[1]['messages'])
+  self.assertEqual(bodies[0]['messages'][0],bodies[1]['messages'][0])
+  self.assertTrue(bodies[1]['messages'][1]['content'].startswith(bodies[0]['messages'][1]['content']))
+  self.assertIn('Functional review was truncated',bodies[1]['messages'][1]['content'])
  def test_requested_keyboard_entry_cannot_be_omitted_from_review(self):
   request='Calculatrice Windows avec saisie clavier et souris'
   mouse={'accepted':True,'issues':[],'scenarios':[{'events':'B 1\nB +\nB 2\nB =\nKEY ESCAPE'}]}
   self.assertIn('keyboard input',agent.coverage_error(request,mouse))
   mouse['scenarios'].append({'events':'TYPE 12\nB +\nTYPE 3\nKEY ENTER'})
+  self.assertIn('FULLY KEYBOARD-ONLY',agent.coverage_error(request,mouse))
+  mouse['scenarios'].append({'events':'TYPE 12+3\nKEY ENTER'})
   self.assertEqual(agent.coverage_error(request,mouse),'')
  def test_repair_does_not_reapply_resolved_test_diagnostics(self):
   feedback=agent.repair_feedback(['cargo test failed: left 68 right 67','Functional review rejected: image must be initialized','REPLAY SCENARIOS: keyboard result should be 20; actual 133100'])
@@ -127,6 +131,12 @@ class PipelineTests(unittest.TestCase):
   self.assertIn('image must be initialized',feedback)
   self.assertIn('actual 133100',feedback)
   self.assertIn('CURRENT numbered source',feedback)
+ def test_review_actions_are_typed_before_callback_replay(self):
+  action=lambda op,text='',x=0,y=0,value=0:dict(op=op,text=text,x=x,y=y,value=value)
+  assessment={'scenarios':[{'events':[action('type','12+34'),action('key','ENTER'),action('button','+'),action('move',x=100,y=200),action('down',x=100,y=200,value=1)]}]}
+  events=agent.normalize_review_actions(assessment)['scenarios'][0]['events']
+  self.assertEqual(events,'TYPE "12+34"\nKEY ENTER\nB "+"\nM 100 200\nD 100 200 1')
+  with self.assertRaises(ValueError):agent.normalize_review_actions({'scenarios':[{'events':[action('down',value=0)]}]})
  def test_cancelled_job_closes_inflight_model_request(self):
   closed=[]
   class Client:

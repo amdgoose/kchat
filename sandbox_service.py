@@ -27,7 +27,7 @@ import socketserver
 from public_proxy import Server,Handler,public_addresses
 
 ROOT=account.DATA/'sandboxes'
-IMAGE='kchat-private-tools:application-pipeline-v7'
+IMAGE='kchat-private-tools:application-pipeline-v8'
 MAX_BOXES=6
 boxes={};locks={};catalog_lock=threading.RLock()
 KEY=account.DATA/'tools-bridge.key'

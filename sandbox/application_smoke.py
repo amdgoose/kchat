@@ -1,5 +1,5 @@
 """Replay generic UI events through the actual generated Rust model and drawing code."""
-import json,subprocess,os,hashlib
+import json,subprocess,os,hashlib,re
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont
 
@@ -47,6 +47,11 @@ def scoped_text(records,region):
     x,y,w,h=region
     if w<=0 or h<=0:raise ValueError('Empty text verification region')
     return '\n'.join(value for tx,ty,value in records if x<=tx<x+w and y<=ty<y+h and 0<=tx<624 and 0<=ty<601)
+
+def matches_expected_text(expected,actual):
+    if re.fullmatch(r'[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?',expected):
+        return bool(re.search(r'(?<![\w.+-])'+re.escape(expected)+r'(?![\w.])',actual))
+    return expected in actual
 
 def run(project,job,review):
     root=Path('/workspace/.build/smoke')/job;root.mkdir(parents=True,exist_ok=True)
@@ -111,7 +116,7 @@ def run(project,job,review):
         if scenario['must_change'] and not changed:raise ValueError('UI smoke '+scenario['name']+': actual input events did not change the required content area')
         expected=scenario['expected_text']
         actual=scoped_text(texts[-1],scenario.get('text_region',[0,0,624,601]))
-        if expected and expected not in actual:raise ValueError('UI smoke '+scenario['name']+': expected visible text '+repr(expected)+' not found in the required text region; actual text: '+actual[:1000])
+        if expected and not matches_expected_text(expected,actual):raise ValueError('UI smoke '+scenario['name']+': expected visible text '+repr(expected)+' not found in the required text region; actual text: '+actual[:1000])
         for number,image in enumerate(images):image.save(root/(str(index)+'-'+str(number)+'.png'))
         checks.append({'name':scenario['name'],'passed':True,'changed':changed,'initial_colors':colors})
     return {'passed':True,'checks':checks,'scope':'Portable replay of real generated model, input callbacks and draw commands; not native Windows visual execution'}
