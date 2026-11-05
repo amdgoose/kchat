@@ -194,3 +194,7 @@ Les contrôles Projet et Documents se trouvent sous la zone de saisie. Le modèl
 Recette : 372 tests serveur et 66 sous-tests, treize réponses réelles couvrant l’historique français, le souvenir espagnol, la nouvelle conversation, l’exception ponctuelle, l’oubli, l’isolation et les quatre langues d’interface. Les vues ordinateur/mobile vérifient la position des contrôles et l’unique libellé du modèle. Scripts de recette : `qa/memory_language_live.py` et `qa/product_layout_browser.py`.
 
 Les treize scénarios ont également réussi sur le service de production. La recette navigateur passe sur le domaine HTTPS public en vues ordinateur et mobile, sans erreur JavaScript. Les comptes et conversations de recette ont été supprimés.
+
+### Réduction de la latence hors moteur
+
+Le cycle de vie SQLite de KChat conserve désormais le journal WAL entre les transactions. La mise à niveau contrôlée du runtime de hiserver permet aussi à Hermes de réactiver WAL avec une version SQLite corrigée. Les mesures, la recette et la procédure de retour arrière sont décrites dans [PERFORMANCE-2026-11.md](PERFORMANCE-2026-11.md).

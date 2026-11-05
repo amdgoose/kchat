@@ -16,7 +16,7 @@ import sys
 import subprocess
 import time
 import zipfile
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from email.message import EmailMessage
 from urllib.parse import quote
 
@@ -63,7 +63,18 @@ DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
 (DATA / 'files').mkdir(exist_ok=True, mode=0o700)
 DB = DATA / 'accounts.sqlite3'
 log = logging.getLogger('kchat')
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+@asynccontextmanager
+async def lifespan(application):
+    # Keep WAL open between short transactions without holding a read transaction.
+    keeper = sqlite3.connect(DB.resolve().as_uri() + '?mode=rw', uri=True)
+    try:
+        keeper.execute('SELECT 1 FROM sqlite_master LIMIT 1').fetchall()
+        yield
+    finally:
+        keeper.close()
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 running = {}
 deleting = set()
 
