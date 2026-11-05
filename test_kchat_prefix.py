@@ -8,6 +8,31 @@ import app as a
 
 class PrefixTests(unittest.TestCase):
     setUp=test_features.FeatureTests.setUp
+    def test_reply_language_tracks_interface_and_memory_each_turn(self):
+        sid=secrets.token_hex(16);bodies=[]
+        with a.db() as db:db.execute('INSERT INTO sessions(id,owner,native,title,updated) VALUES (?,?,?,?,?)',(sid,self.owner,'native-'+sid,'QA',time.time()))
+        async def stream(client,upstream,native_id,headers,body):
+            bodies.append(body)
+            yield 'assistant.completed',{'content':'OK'}
+            yield 'run.completed',{}
+        def preference(code):
+            response=self.c.post('/api/profile/preferences',json={'language':code,'theme':'khassoum','color':'lime'},headers=self.h)
+            self.assertEqual(response.status_code,200,response.text)
+        def answer():
+            response=self.c.post('/api/sessions/'+sid+'/chat',json={'text':'comment vas tu ?','files':[],'documents':[]},headers=self.h)
+            self.assertEqual(response.status_code,200,response.text)
+            self.assertIn('"type": "complete"',response.text)
+        with patch.object(a.chat_stream,'stream',stream),patch.object(a,'model_config',return_value={'default':'test'}),patch.object(a,'headers',return_value={}):
+            preference('en');answer()
+            a.personal_tools.memory_for_owner(self.owner,{'action':'save','name':'Langue','text':'Je veux que tu me répondes en espagnol'})
+            preference('de');answer()
+            a.personal_tools.memory_for_owner(self.owner,{'action':'forget','name':'Langue'});answer()
+        for body,language in zip(bodies,['English','Spanish','German']):
+            self.assertIn('RESPONSE LANGUAGE FOR THIS TURN: '+language,body['system_message'])
+            self.assertIn('RESPONSE LANGUAGE FOR THIS TURN: '+language,body['message'])
+        messages=self.c.get('/api/sessions/'+sid).json()['messages']
+        self.assertEqual([m['content'] for m in messages if m['role']=='user'],['comment vas tu ?']*3)
+
     def test_current_clock_changes_only_current_message(self):
         sid=secrets.token_hex(16);native='native-'+sid;bodies=[]
         with a.db() as db:db.execute('INSERT INTO sessions(id,owner,native,title,updated) VALUES (?,?,?,?,?)',(sid,self.owner,native,'QA',time.time()))

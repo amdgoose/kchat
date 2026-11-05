@@ -1,4 +1,4 @@
-.product-toolbar{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:12px}
+.product-toolbar{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-size:12px}
 .product-toolbar label{margin:0;min-width:110px;flex:1;font-size:11px;color:var(--muted)}
 .product-toolbar select{display:block;width:100%;max-width:260px;margin-top:4px;padding:6px 8px;background:var(--panel);color:inherit;border:1px solid var(--border);border-radius:8px;font:inherit}
 .product-toolbar button{padding:7px 9px;font-size:12px;min-height:34px}

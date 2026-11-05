@@ -60,7 +60,7 @@ for (const [value, text] of [['search', 'Recherche ciblée'], ['complete', 'Lect
 productModeLabel.append(productModeSelect);
 const productSpaceButton = productButton('Mon espace', () => productPersonal());
 productToolbar.append(productProjectLabel, productButton('Gérer les projets', () => productProjectList()), productModeLabel, productSpaceButton);
-document.querySelector('.composer-area').prepend(productToolbar);
+document.querySelector('.composer').after(productToolbar);
 
 async function productBoot() {
   productActiveProject = null;
@@ -207,7 +207,6 @@ function productAnswerControls(assistant, message) {
   form.onsubmit = async event => { event.preventDefault(); submit.disabled = true; try { await vote(-1); } finally { submit.disabled = false; } };
   form.append(reason.wrapper, comment.wrapper, submit);
   bar.append(up, down, productButton('Partager', () => productShare(message), 'text-button'), status);
-  if (message.metrics?.model) bar.append(productNode('small', message.metrics.model, 'field-help'));
   assistant.article.append(bar, form); update();
 }
 

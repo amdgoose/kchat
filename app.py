@@ -914,7 +914,10 @@ async def chat(sid: str, payload: Chat, request: Request):
                 await q.put({'type':'complete','text':final,'files':artifacts,'stats':stats,'sources':[]})
                 return
             language=features.prefs(u['id'])['language']
-            body['system_message'] += '\nLangue préférée : '+features.LANGUAGES[language]+'. Réponds dans cette langue, sauf demande explicite contraire.'
+            language_context = personal_tools.reply_language_context(
+                u['id'], features.LANGUAGES[language], current_text=payload.text, project_text=project_text)
+            body['system_message'] += language_context
+            body['message'] += '\n\n[LANGUE DU TOUR COURANT FOURNIE PAR KCHAT]\n' + language_context
             with db() as c:
                 c.execute('INSERT OR REPLACE INTO session_documents VALUES (?,?)',(sid,json.dumps(payload.documents)))
             if has_new_image:

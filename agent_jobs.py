@@ -222,7 +222,7 @@ async def execute(rid):
         instructions+='\nTu es un agent de travail privé de ce compte. Accomplis la tâche confiée et retourne le résultat avec les sources utiles. Ne crée aucun envoi, aucune programmation et aucune publication. La livraison demandée est assurée par le parent ou le planificateur ; ne prétends jamais avoir toi-même envoyé le résultat. Utilise les outils KChat disponibles. Aucun accès aux autres comptes ni au profil administrateur.'
         if r['kind']=='delegate':instructions+='\nTu es un sous-agent : aucune délégation supplémentaire.'
         if r['kind']=='native_repair':instructions+='\nCorrection automatique native : utilise uniquement kchat_native_project status/files/update sur le projet attribué. Ne lance aucun build ni délégation ; le contrôleur gère la validation Windows.'
-        prefs=a.features.prefs(r['owner']);instructions+='\nLangue : '+a.features.LANGUAGES[prefs['language']]+'.'
+        prefs=a.features.prefs(r['owner']);instructions+=personal.reply_language_context(r['owner'], a.features.LANGUAGES[prefs['language']], current_text=r['goal'])
         prompt=r['goal']
         if job and json.loads(job['documents']):
             rag,_=a.features.retrieve(r['owner'],json.loads(job['documents']),prompt);prompt+=rag

@@ -182,3 +182,15 @@ Les tests `sandbox/test_*` visent le système de fichiers et les compilateurs de
 ### Correction du rafraîchissement des retours
 
 Le rafraîchissement automatique à cinq secondes reconstruit désormais les messages avec le même rendu que l’historique, incluant les boutons de retour et de partage ainsi que le vote enregistré. Le curseur de suivi avance dès la réponse terminée pour éviter une reconstruction inutile. Le test frontend couvre une nouvelle réponse en arrière-plan, un rafraîchissement sans changement et la réouverture de l’historique. `qa/feedback_refresh.py` vérifie deux réponses réelles, dont un tableau Markdown, deux cycles de rafraîchissement, la persistance du vote, l’absence de doublons et les vues ordinateur/mobile.
+
+### Langue des réponses et disposition des contrôles
+
+La langue de réponse est résolue pour chaque nouveau tour dans cet ordre : demande explicite du message courant, consigne de langue du projet, préférence de langue mémorisée la plus récente, puis langue choisie dans l’interface. Une question saisie en français ne force pas une réponse française. Sans souvenir de langue, les interfaces anglaise, espagnole et allemande donnent respectivement des réponses dans ces langues. Une exception ponctuelle ne change pas le souvenir. Oublier ce souvenir rétablit la langue de l’interface.
+
+Les formulations courantes de préférence sont reconnues dans les souvenirs et les consignes. Une simple information comme « J’apprends l’espagnol » ou une citation de cours ne définit pas la langue des réponses. Les souvenirs restent des données du compte et ne donnent aucune autorisation d’action ou d’envoi. La langue sélectionnée est rappelée explicitement au tour courant afin que les anciens messages ne prolongent pas une exception. Le tutoiement ou vouvoiement règle le ton des réponses françaises, sans imposer le français. Les statuts et menus suivent la langue de l’interface.
+
+Les contrôles Projet et Documents se trouvent sous la zone de saisie. Le modèle est affiché dans la barre inférieure et ne se répète plus à côté des boutons de retour et de partage.
+
+Recette : 372 tests serveur et 66 sous-tests, treize réponses réelles couvrant l’historique français, le souvenir espagnol, la nouvelle conversation, l’exception ponctuelle, l’oubli, l’isolation et les quatre langues d’interface. Les vues ordinateur/mobile vérifient la position des contrôles et l’unique libellé du modèle. Scripts de recette : `qa/memory_language_live.py` et `qa/product_layout_browser.py`.
+
+Les treize scénarios ont également réussi sur le service de production. La recette navigateur passe sur le domaine HTTPS public en vues ordinateur et mobile, sans erreur JavaScript. Les comptes et conversations de recette ont été supprimés.

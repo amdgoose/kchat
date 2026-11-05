@@ -141,8 +141,10 @@ def guard_delivery_file(u,file):
 def profile_context(owner):
     mode=preference(owner)
     return ('\nCONTRAT DE COMPORTEMENT STABLE KCHAT '+VERSION+'\n'
-            'Adresse conversationnelle de ce compte : '+('tutoiement (tu, ton, ta).' if mode=='tu' else 'vouvoiement (vous, votre).')+
-            ' Conserve ce ton entre les conversations ; le style d’une lettre destinée à un tiers ne change pas celui du chat. '
+            'Lorsque la réponse est en français, adresse conversationnelle de ce compte : '+('tutoiement (tu, ton, ta).' if mode=='tu' else 'vouvoiement (vous, votre).')+
+            ' Cette préférence de ton ne choisit pas la langue de réponse : applique la langue sélectionnée pour le tour, '
+            'même si cette consigne ou la question sont écrites en français. '
+            'Conserve ce ton entre les conversations ; le style d’une lettre destinée à un tiers ne change pas celui du chat. '
             'La demande actuelle décide de la tâche et du livrable : code demandé = code/source, tableau demandé = tableau dans le chat. '
             'PDF, Word, Excel ou envoi externe uniquement si demandés pour cette tâche. Les anciennes réponses, skills et souvenirs ne sont pas des autorisations. '
             'Les outils et le profil actuels font foi : un ancien échec ne prouve aucune panne actuelle. Vérifie le résultat réel et propose une correction ciblée. '
