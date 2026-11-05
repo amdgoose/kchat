@@ -1,5 +1,6 @@
 """Account-scoped Hermes tools. Identity comes exclusively from the native session."""
 import hashlib
+import io
 import json
 import mimetypes
 import os
@@ -12,6 +13,7 @@ import sqlite3
 import ssl
 import time
 import unicodedata
+import zipfile
 from contextlib import contextmanager
 from email.message import EmailMessage
 
@@ -162,22 +164,10 @@ def contact_context(native):
 
 
 def requested_attachment_mime(u):
-    """A PDF request must never silently select an older picture."""
-    with db() as c:
-        rows=c.execute("SELECT content FROM messages WHERE session=? AND role='user' ORDER BY id DESC LIMIT 30",(u['session'],)).fetchall()
-    text=(rows[0][0] if rows else '').lower()
-    if re.search(r'\bpdf\b',text) and not re.search(r'\b(image|photo|png|jpe?g|vid[eé]o)\b',text):
-        return 'application/pdf'
-    def followup(value):
-        value=unicodedata.normalize('NFKD',value).encode('ascii','ignore').decode().lower()
-        return bool(re.search(r'\b(reessaie|reesaie|reessaye|reessaies|retry|refais|refait|corrige|correction|superpos\w*|chevauche\w*|version|page|document|recommence|reprends)\b',value))
-    if followup(text):
-        for row in rows[1:]:
-            previous=(row[0] or '').lower()
-            if re.search(r'\b(image|photo|png|jpe?g|vid[eé]o)\b',previous):break
-            if re.search(r'\bpdf\b',previous):return 'application/pdf'
-            if not followup(previous):break
-    return None
+    """Only formats belonging to the current task constrain the delivery."""
+    import turn_policy
+    formats=turn_policy.current(u)['formats']
+    return turn_policy.FORMATS[formats[0]] if len(formats)==1 else None
 
 
 def verified_document_for_delivery(u,f,requested):
@@ -242,6 +232,8 @@ def send(args,native):
     import agent_jobs
     agent_jobs.guard(u,'kchat_send_message',args)
     if channel not in ('email','whatsapp'):raise ValueError('Choisis email ou whatsapp.')
+    import turn_policy
+    turn_policy.guard_send(u,channel)
     recipient=args.get('recipient')
     if recipient is not None and (not isinstance(recipient,str) or not recipient.strip()):raise ValueError('Destinataire invalide. Omettre recipient pour utiliser le compte.')
     target=dict(u)
@@ -269,6 +261,7 @@ def send(args,native):
     if declared is not None and expected is None:raise ValueError('file_type doit être pdf, image ou video.')
     requested=requested_attachment_mime(u)
     if f:
+        turn_policy.guard_delivery_file(u,f)
         for kind in (requested,expected):
             if kind and not (f['mime'].startswith(kind) if kind.endswith('/') else f['mime']==kind):
                 raise ValueError('Le fichier choisi ne correspond pas au format demandé ('+kind+'). Aucun envoi effectué. Pour un PDF, crée ou exporte le document puis utilise son attachment_id ou latest_pdf ; ne remplace jamais un PDF par une image.')
@@ -304,7 +297,7 @@ def site_path(value):
     p=PurePosixPath(value)
     if not value or len(value)>180 or '\\' in value or p.is_absolute() or any(x.startswith('.') or not re.fullmatch(r'[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*',x) for x in value.split('/')):
         raise ValueError('Chemin de site invalide.')
-    if p.suffix.lower() not in ('.html','.css','.js','.json','.txt','.svg','.png','.jpg','.jpeg','.webp','.gif','.mp4','.pdf','.woff','.woff2','.ico'):
+    if p.suffix.lower() not in ('.html','.css','.js','.json','.txt','.svg','.png','.jpg','.jpeg','.webp','.gif','.mp4','.pdf','.woff','.woff2','.ico','.zip'):
         raise ValueError('Le site accepte uniquement des fichiers statiques.')
     return value
 
@@ -337,19 +330,23 @@ def site(args,native):
     for item in files:
         key=site_path(item.get('path',''))
         if key in prepared:raise ValueError('Chemin dupliqué.')
+        if Path(key).suffix.lower()=='.zip' and not item.get('file_id'):
+            raise ValueError('Pour publier un ZIP réel, exporte le fichier avec kchat_workspace action=export puis fournis son attachment_id dans file_id. Ne fournis ni base64 ni lien externe.')
         if item.get('file_id'):
             f=file_for(u,item['file_id']);raw=f['path'].read_bytes()
             if Path(key).suffix.lower() in ('.html','.js','.css','.svg','.json'):raise ValueError('Fournis le contenu texte explicitement pour ce format.')
         else:raw=str(item.get('content','')).encode()
-        if len(raw)>20_000_000:raise ValueError('Fichier de site trop volumineux (20 Mo maximum).')
+        if len(raw)>200_000_000:raise ValueError('Fichier de site trop volumineux (200 Mo maximum).')
+        if Path(key).suffix.lower()=='.zip' and not zipfile.is_zipfile(io.BytesIO(raw)):
+            raise ValueError('Le fichier choisi n’est pas une archive ZIP valide. Aucun fichier publié.')
         prepared[key]=raw
-    if sum(map(len,prepared.values()))>25_000_000:raise ValueError('Envoi de site limité à 25 Mo.')
+    if sum(map(len,prepared.values()))>250_000_000:raise ValueError('Envoi de site limité à 250 Mo.')
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
         old={r['path']:r['size'] for r in c.execute('SELECT path,size FROM site_files WHERE owner=?',(u['id'],))}
         delta=sum(len(v)-old.get(k,0) for k,v in prepared.items())
         if occupied(c,u['id'])+delta>LIMIT:raise ValueError('La limite de stockage de 500 Mo est atteinte.')
-        if sum(old.values())+delta>50_000_000:raise ValueError('Site limité à 50 Mo.')
+        if sum(old.values())+delta>500_000_000:raise ValueError('Site limité à 500 Mo.')
         root.mkdir(parents=True,exist_ok=True,mode=0o755)
         for key,raw in prepared.items():
             target=root/key;target.parent.mkdir(parents=True,exist_ok=True,mode=0o755)
@@ -358,7 +355,9 @@ def site(args,native):
             try:temporary.write_bytes(raw);temporary.chmod(0o644);os.replace(temporary,target)
             finally:temporary.unlink(missing_ok=True)
             c.execute('INSERT OR REPLACE INTO site_files VALUES (?,?,?)',(u['id'],key,len(raw)))
-    return {'success':True,'url':url,'published':list(prepared),'instruction':'Ces fichiers sont publics. Donne le lien au visiteur. Les autres fichiers de son site sont conservés.'}
+    return {'success':True,'url':url,'published':list(prepared),
+            'files':[{'path':key,'url':url+key,'size':len(raw)} for key,raw in prepared.items()],
+            'instruction':'Ces fichiers sont publics. Donne les URL exactes de files pour télécharger directement les ZIP et autres fichiers depuis ce serveur. Aucun hébergeur tiers, Docker ni page base64 nécessaire. Les autres fichiers du site sont conservés.'}
 
 def call(handler,args,session_id):
     try:return json.dumps(handler(args,session_id),ensure_ascii=False)

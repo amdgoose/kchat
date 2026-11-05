@@ -31,3 +31,9 @@ backups/
 *.pt
 *.pth
 
+
+# Product acceptance data and embedding provider credentials.
+qa-data/
+qa-fixtures.json
+search-provider.json
+proofs/

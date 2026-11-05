@@ -1,5 +1,5 @@
 name: kchat-account
-version: 3.0.1
+version: 3.1.0
 author: local
 description: Complete account-isolated Hermes skills, runtime, Documents and native
   tool compatibility for KChat.
@@ -38,6 +38,7 @@ provides_tools:
 - kchat_native_session_search
 - kchat_native_todo_list
 - kchat_official_portrait
+- kchat_rea
 - kchat_reminder
 - kchat_schedule
 - kchat_send_message

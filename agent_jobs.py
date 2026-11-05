@@ -49,6 +49,10 @@ def guard(u,tool,args):
     if not run:return
     with account.db() as c:r=c.execute('SELECT state FROM agent_runs WHERE id=? AND owner=?',(run['id'],u['id'])).fetchone()
     if not r or r[0] not in ('starting','running'):raise ValueError('Cette exécution est arrêtée.')
+    if run['kind']=='native_repair':
+        if tool!='kchat_native_project':raise ValueError('Cette correction automatique utilise seulement kchat_native_project.')
+        import native_autorepair
+        native_autorepair.guard(u,args)
     if tool in ('khassoum_send','kchat_send_message','kchat_send_to_me','kchat_schedule','kchat_reminder'):
         raise ValueError('Les agents de travail ne créent pas d’envois ou de programmations. Retourne ton résultat : le compte principal ou le planificateur assurera la livraison autorisée.')
     if tool=='khassoum_site' and args.get('action')=='publish':raise ValueError('Prépare les fichiers et retourne-les ; la publication appartient à la conversation principale.')
@@ -98,7 +102,11 @@ def show_job(r):
 
 
 def schedule(args,native):
-    u=account.identity(native);guard(u,'kchat_schedule',args)
+    return schedule_for_owner(account.identity(native), args)
+
+
+def schedule_for_owner(u, args):
+    guard(u,'kchat_schedule',args)
     action=args.get('action','list');owner=u['id']
     with account.db() as c:
         c.execute('BEGIN IMMEDIATE');personal.active(c,owner)
@@ -213,6 +221,7 @@ async def execute(rid):
         instructions=(BASE/'SOUL.md').read_text()+current_time.context()+personal.context(r['owner'])
         instructions+='\nTu es un agent de travail privé de ce compte. Accomplis la tâche confiée et retourne le résultat avec les sources utiles. Ne crée aucun envoi, aucune programmation et aucune publication. La livraison demandée est assurée par le parent ou le planificateur ; ne prétends jamais avoir toi-même envoyé le résultat. Utilise les outils KChat disponibles. Aucun accès aux autres comptes ni au profil administrateur.'
         if r['kind']=='delegate':instructions+='\nTu es un sous-agent : aucune délégation supplémentaire.'
+        if r['kind']=='native_repair':instructions+='\nCorrection automatique native : utilise uniquement kchat_native_project status/files/update sur le projet attribué. Ne lance aucun build ni délégation ; le contrôleur gère la validation Windows.'
         prefs=a.features.prefs(r['owner']);instructions+='\nLangue : '+a.features.LANGUAGES[prefs['language']]+'.'
         prompt=r['goal']
         if job and json.loads(job['documents']):

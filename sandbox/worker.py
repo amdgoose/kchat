@@ -23,6 +23,7 @@ if __name__=='__main__' and sys.argv[1:]==['call']:
 
 import worker_parity
 import private_dns
+import rea_runtime
 from PIL import Image as InfrastructureImage
 import socket
 
@@ -82,9 +83,9 @@ def file_action(a):
     if action=='list':return {'files':[{'path':str(f.relative_to('/workspace')),'directory':f.is_dir()} for f in list(p.iterdir())[:150] if not f.is_symlink()]}
     if action in ('write','import'):
         data=base64.b64decode(a['data'],validate=True) if action=='import' else str(a.get('text','')).encode()
-        if len(data)>20*1024*1024:raise ValueError('Fichier trop volumineux.')
+        if len(data)>200_000_000:raise ValueError('Fichier trop volumineux.')
         p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data);return {'saved':str(p.relative_to('/workspace'))}
-    if not p.is_file() or p.stat().st_size>20*1024*1024:raise ValueError('Fichier indisponible ou supérieur à 20 Mo.')
+    if not p.is_file() or p.stat().st_size>200_000_000:raise ValueError('Fichier indisponible ou supérieur à 200 Mo.')
     if action=='export':return {'data':base64.b64encode(p.read_bytes()).decode(),'name':p.name}
     if action=='read':
         offset=max(0,int(a.get('offset',0)))
@@ -144,9 +145,9 @@ class Browser:
             response=self.context.request.get(url,timeout=45000,max_redirects=5,headers={'User-Agent':'KChat/3.1 (+https://kchat.toure.pro; image retrieval)'})
             try:
                 if not response.ok:raise ValueError('Téléchargement refusé par le site : HTTP '+str(response.status))
-                if int(response.headers.get('content-length','0'))>20*1024*1024:raise ValueError('Téléchargement supérieur à 20 Mo.')
+                if int(response.headers.get('content-length','0'))>200_000_000:raise ValueError('Téléchargement supérieur à 200 Mo.')
                 data=response.body()
-                if not data or len(data)>20*1024*1024:raise ValueError('Fichier vide ou supérieur à 20 Mo.')
+                if not data or len(data)>200_000_000:raise ValueError('Fichier vide ou supérieur à 200 Mo.')
                 mime=response.headers.get('content-type','').split(';',1)[0]
                 if target.suffix.lower() in ('.jpg','.jpeg','.png','.webp','.gif','.bmp'):
                     import io
@@ -223,6 +224,7 @@ class API(http.server.BaseHTTPRequestHandler):
             if n>260*1024*1024:raise ValueError('Requête trop grande.')
             a=json.loads(self.rfile.read(n));kind=a.pop('kind')
             handlers={'browser':lambda:browser_thread.submit(browser.command,a).result(),'execute':lambda:execute(a),'file':lambda:file_action(a),
+                'rea':lambda:rea_runtime.dispatch(a),
                 'native':lambda:worker_parity.dispatch(a['name'],a.get('args',{})),
                 'native_init':worker_parity.start,
                 'native_original':lambda:worker_parity.dispatch_original(a['name'],a.get('args',{})),

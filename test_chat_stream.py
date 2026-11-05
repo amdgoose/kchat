@@ -5,6 +5,19 @@ import chat_stream
 
 
 class StreamTests(unittest.IsolatedAsyncioTestCase):
+    def test_media_stage_stays_visible_and_does_not_expose_tool_arguments(self):
+        for name in ('kchat_generate_video', 'khassoum_generate_video', 'video_generate'):
+            status = chat_stream.tool_status('tool.started', {'tool_name': name, 'preview': '/private/image.png', 'args': {'image': '/private/image.png'}})
+            self.assertTrue(status['persistent'])
+            self.assertIn('vidéo', status['text'])
+            self.assertNotIn('/private', str(status))
+
+    def test_tool_end_or_failure_releases_pinned_activity(self):
+        for event in ('tool.completed', 'tool.failed'):
+            self.assertFalse(chat_stream.tool_status(event, {'tool_name': 'kchat_generate_video'})['persistent'])
+        self.assertTrue(chat_stream.tool_status('tool.started', {'tool_name': 'web_search'})['persistent'])
+        self.assertIn('Web', chat_stream.tool_status('tool.started', {'tool_name': 'web_search'})['text'])
+
     async def test_long_reflection_is_relayed_without_stop_or_replay(self):
         requests = []
         closed = []

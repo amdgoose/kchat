@@ -16,7 +16,7 @@ def audit():
         rel=p.relative_to(ROOT)
         if any(x in SKIP for x in rel.parts) or not p.is_file():continue
         count+=1
-        if p.suffix in {'.db','.sqlite','.sqlite3','.key','.pem','.zip'} or p.name in {'.env','deployment.toml'} or (p.name.endswith('.env') and not p.name.endswith('.example')):
+        if p.suffix in {'.db','.sqlite','.sqlite3','.key','.pem','.zip'} or p.name in {'.env','deployment.toml','search-provider.json','qa-fixtures.json','production-qa-fixtures.json'} or (p.name.endswith('.env') and not p.name.endswith('.example')):
             errors.append(str(rel)+': private/generated file');continue
         try:text=p.read_text('utf-8')
         except UnicodeDecodeError:continue

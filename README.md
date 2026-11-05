@@ -73,3 +73,9 @@ No passwords, API tokens, `.env` files, user accounts, conversation histories, u
 KChat's source is maintained in this private repository for Khassoum Corporation; no additional public distribution license is granted here. Third-party components retain their own licenses, including Markdown-it (`static/vendor/markdown-it.LICENSE`) and Hermes in its upstream repository.
 
 Windows application requests use a dedicated Qwen generation, compilation, repair and functional replay pipeline. Sources and a native `.exe` are exported together only after checks pass. See [the Windows pipeline](docs/DEPENDENCIES.md#parcours-générique-de-création-dapplications-windows) for its scope and validation limits.
+
+## Projets, suivi et partage — novembre 2026
+
+La file FIFO affiche l’attente et mesure le premier texte visible. Les réponses acceptent un retour utilisateur et un partage révocable avec sélection explicite des fichiers. Les projets réunissent conversations, consignes, documents et livrables. Mon espace présente mémoire, rappels et tâches. La bibliothèque combine recherche lexicale et sémantique locale, avec une lecture complète du texte extrait.
+
+Voir [le guide utilisateur et d’exploitation](docs/PRODUCT-2026-11.md) pour les contrôles d’accès, la migration, les limites de lecture, la configuration privée du service d’embeddings et les tests de recette.

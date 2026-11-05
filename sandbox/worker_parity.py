@@ -78,6 +78,10 @@ def initialize():
             if entry:original[name]=entry
             def handler(args,_name=name,**kwargs):return remote(_name,args)
             registry.register(name=name,toolset='kchat_runtime',schema=schemas[name]['schema'],handler=handler,override=True)
+        import rea_mode
+        registry.register(name='kchat_rea',toolset='kchat_runtime',
+            schema={'name':'kchat_rea','description':rea_mode.TOOL_DESCRIPTION,'parameters':{'type':'object','properties':rea_mode.TOOL_PROPERTIES,'required':['action'],'additionalProperties':False}},
+            handler=lambda args,**kwargs:remote('kchat_rea',args),override=True)
         ready=True
         if Path('/proxy/tools.sock').exists():
             snapshot=json.loads(remote('_memory_snapshot',{}))
@@ -204,5 +208,5 @@ def state_import(data):
 
 def file_bytes(path):
     path=Path(path).resolve()
-    if not any(path.is_relative_to(root) for root in (Path('/workspace'),Path('/tmp'))) or not path.is_file() or path.stat().st_size>20*1024*1024:raise ValueError('Fichier absent ou hors de l’espace privé.')
+    if not any(path.is_relative_to(root) for root in (Path('/workspace'),Path('/tmp'))) or not path.is_file() or path.stat().st_size>200_000_000:raise ValueError('Fichier absent ou hors de l’espace privé.')
     return {'data':base64.b64encode(path.read_bytes()).decode(),'name':path.name}

@@ -24,6 +24,9 @@ class PublicStreamTests(unittest.TestCase):
             'sandbox:/mnt/data/private.png',
             'MEDIA: data:image/png;base64,aGVsbG8=',
             'C:\\Users\\private\\image.png',
+            '![Vidéo](kchat://attachment/private?mime=video/mp4)',
+            'kchat://attachment/private?mime=image/png',
+            '![Image](KCHAT://attachment/private?mime=image/png)',
         ]
         for ref in references:
             source = 'Voici ton image.\n' + ref + '\nBonne journée !'
@@ -34,6 +37,7 @@ class PublicStreamTests(unittest.TestCase):
                 self.assertNotIn('/home', visible, (ref, split))
                 self.assertNotIn('MEDIA:', visible, (ref, split))
                 self.assertNotIn('base64', visible, (ref, split))
+                self.assertNotIn('kchat:', visible.lower(), (ref, split))
                 self.assertIn('Voici ton image.', visible)
             stream = PublicTextStream()
             visible = ''.join(stream.feed(c) for c in source)
@@ -48,9 +52,17 @@ class PublicStreamTests(unittest.TestCase):
         raw = 'Voilà !\n![Image](/home/arnaud/private image.png)\nMEDIA: file:///tmp/secret.png\nSuite.'
         self.assertEqual(public_final_text(raw), 'Voilà !\nSuite.')
 
+    def test_final_text_hides_internal_media_links_and_preserves_caption(self):
+        for mime in ('image/png', 'video/mp4', 'audio/ogg'):
+            raw = 'Voici ton média :\n![Aperçu](kchat://attachment/' + 'f'*48 + '?mime=' + mime + '))\nBonne journée !'
+            self.assertEqual(public_final_text(raw), 'Voici ton média :\nBonne journée !')
+
 class SecurityTests(unittest.TestCase):
     def setUp(self):
         self.c = TestClient(a.app, base_url='https://testserver')
+        # Independent test cases must not consume each other's IP rate budget.
+        with a.db() as connection:
+            connection.execute('DELETE FROM limits')
         self.h = {'Origin':'https://testserver', 'X-KChat-Request':'1'}
         self.email = 'test-' + a.secrets.token_hex(5) + '@example.com'
         self.password = 'correct horse battery staple!'
@@ -101,7 +113,7 @@ class SecurityTests(unittest.TestCase):
         r=self.c.post('/api/files?name=note.txt',content=b'hello document',headers=self.h)
         self.assertEqual(r.status_code,200,r.text)
         self.assertEqual(self.c.get('/api/files/'+r.json()['id']).content,b'hello document')
-        self.assertEqual(self.c.post('/api/files?name=bad.exe',content=b'x',headers=self.h).status_code,415)
+        self.assertEqual(self.c.post('/api/files?name=bad.exe',content=b'x',headers=self.h).status_code,422)
         self.assertEqual(self.c.post('/api/files?name=bad.png',content=b'not an image',headers=self.h).status_code,422)
     def test_reset_revokes_sessions(self):
         self.activate()

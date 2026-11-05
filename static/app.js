@@ -21,7 +21,10 @@ messageMarkdown.renderer.rules.th_open=(tokens,index,options,env,self)=>{
   tokens[index].attrSet('scope','col');return self.renderToken(tokens,index,options);
 };
 function markdown(text) {
-  return messageMarkdown.render(String(text));
+  // Media is displayed by addFiles, including in saved conversations. Internal
+  // transport links must never appear as literal Markdown or copied chat text.
+  const visible=String(text).split(/\r?\n/).filter(line=>!/kchat:/i.test(line)).join('\n');
+  return messageMarkdown.render(visible);
 }
 async function api(path, body, options = {}) {
   const init = {credentials:'same-origin', ...options};
@@ -102,12 +105,14 @@ async function boot() {
     $('account-name').textContent = me.first; $('account-avatar').textContent = (me.first[0] + me.last[0]).toUpperCase();
     $('model-name').textContent = response.model;
     await refreshSessions(); newChat();
+    if (typeof productBoot === 'function') await productBoot();
   } catch (_) { showAuth('login'); }
 }
 $('logout').onclick = async () => { try { await api('/auth/logout', {}); me = null; current = null; files = []; showAuth('login'); } catch(e) { notice('chat-error', e.message, true); } };
 function stats(value = {}) {
   updateContext({...defaultContext,...value});
   if (value.model) $('model-name').textContent = value.model;
+  if(value.total_seconds!=null)$('duration').title=(value.queue_seconds||0)+' s en file · '+(value.first_text_seconds==null?'—':value.first_text_seconds)+' s avant le premier texte · '+value.total_seconds+' s au total';
   $('token-count').textContent = value.total_tokens != null ? Number(value.total_tokens).toLocaleString('fr-FR') + ' tokens' : '— tokens';
   $('token-count').title = value.input_tokens != null ? `${value.input_tokens} en entrée · ${value.output_tokens ?? '—'} en sortie` : 'Aucune consommation disponible';
   $('duration').textContent = value.seconds != null ? value.seconds + ' s' : '— s';
@@ -133,6 +138,7 @@ async function refreshContext(){
 }
 function newChat() {
   if (busy) return;
+  nativeCursor=0;nativeBanner.hidden=true;
   current = null; files = []; selectedDocuments=[]; if(typeof updateSelectionBadge==='function')updateSelectionBadge(); $('prompt').value = ''; $('messages').replaceChildren(); $('welcome').hidden = false; $('current-title').textContent = 'Nouvelle conversation';
   renderAttachments(); stats(); notice('chat-error', ''); closeHistory(); document.querySelectorAll('.session-item').forEach(e => e.classList.remove('active')); $('prompt').focus();
 }
@@ -173,9 +179,11 @@ async function openSession(id) {
   if (busy) return;
   try {
     const s = await api('/sessions/' + id); current = id; files = []; renderAttachments();
+    nativeCursor=s.messages.reduce((v,m)=>Math.max(v,m.id||0),0);nativeBanner.hidden=true;
     $('welcome').hidden = !!s.messages.length; $('messages').replaceChildren(); $('current-title').textContent = s.title;
     selectedDocuments=s.documents||[];if(typeof updateSelectionBadge==='function')updateSelectionBadge();
-    s.messages.forEach(m => addMessage(m.role, m.content, m.files, m.sources)); stats(s.stats); closeHistory(); await refreshSessions(); scrollBottom();
+    s.messages.forEach(m => { const rendered = addMessage(m.role, m.content, m.files, m.sources); if (m.role === 'assistant' && typeof productAnswerControls === 'function') productAnswerControls(rendered, m); });
+    if (typeof productSessionOpened === 'function') await productSessionOpened(id); stats(s.stats); closeHistory(); await refreshSessions(); scrollBottom();
     if (s.busy) { notice('chat-error', 'Une réponse est encore en cours. Elle sera enregistrée ici ; rouvre cette conversation dans un instant.'); }
     else notice('chat-error','');
   } catch(e) { notice('chat-error',e.message,true); }
@@ -250,15 +258,15 @@ async function send() {
   if(busy||uploading)return;const text=$('prompt').value.trim();if(!text&&!files.length)return;
   const sentFiles=[...files];notice('chat-error','');setBusy(true);let assistant=null, answer='', done=false;
   try{
-    if(!current){const s=await api('/sessions',{});current=s.id;}
+    if(!current){const s=await api('/sessions',{});current=s.id;if(typeof productAssignNewSession==='function')await productAssignNewSession(current);}
     addMessage('user',text,sentFiles);$('prompt').value='';files=[];renderAttachments();scrollBottom();
-    const response=await api('/sessions/'+current+'/chat',{text,files:sentFiles.map(f=>f.id),documents:selectedDocuments},{stream:true});
+    const response=await api('/sessions/'+current+'/chat',{text,files:sentFiles.map(f=>f.id),documents:selectedDocuments,document_mode:$('document-mode')?.value||'search'},{stream:true});
     assistant=addMessage('assistant','');const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
     while(true){const part=await reader.read();if(part.done)break;buffer+=decoder.decode(part.value,{stream:true});let split;
       while((split=buffer.indexOf('\n\n'))!==-1){const frame=buffer.slice(0,split);buffer=buffer.slice(split+2);const data=frame.split('\n').find(l=>l.startsWith('data: '));if(!data)continue;const event=JSON.parse(data.slice(6));
         if(event.type==='delta'){answer+=event.text;assistant.text.textContent=answer;scrollBottom(false);}
         else if(event.type==='status'){activityPinned=!!event.persistent;$('activity-text').textContent=event.text;}
-        else if(event.type==='complete'){answer=event.text;assistant.text.innerHTML=markdown(answer);addFiles(assistant.media,event.files);if(typeof renderSources==='function')renderSources(assistant.sourceBox,event.sources||[]);stats(event.stats);done=true;}
+        else if(event.type==='complete'){answer=event.text;assistant.text.innerHTML=markdown(answer);addFiles(assistant.media,event.files);if(typeof renderSources==='function')renderSources(assistant.sourceBox,event.sources||[]);stats(event.stats);if(typeof productAnswerControls==='function')productAnswerControls(assistant,{id:event.message_id,content:event.text,files:event.files,metrics:event.stats});done=true;}
         else if(event.type==='error'){notice('chat-error',event.text,true);if(!answer)assistant.article.remove();done=true;}
       }
     }
@@ -267,5 +275,24 @@ async function send() {
   }catch(e){notice('chat-error',e.message,true);if(!assistant){$('prompt').value=text;files=sentFiles;renderAttachments();}}
   finally{setBusy(false);renderAttachments();await refreshSessions().catch(()=>{});}
 }
+let nativeCursor=0,nativePollBusy=false,nativeProject=null;
+const nativeBanner=document.createElement('div');nativeBanner.className='notice';nativeBanner.hidden=true;nativeBanner.setAttribute('role','status');
+const nativeLabel=document.createElement('span'),nativeCancel=document.createElement('button');nativeCancel.className='text-button';nativeCancel.textContent='Annuler';nativeBanner.append(nativeLabel,nativeCancel);$('chat-error').after(nativeBanner);
+nativeCancel.onclick=async()=>{if(!nativeProject)return;nativeCancel.disabled=true;try{await api('/native-projects/'+nativeProject+'/cancel',{});nativeBanner.hidden=true;}catch(error){notice('chat-error',error.message,true);}finally{nativeCancel.disabled=false;}};
+setInterval(async()=>{
+  if(!me||!current||busy||nativePollBusy||document.hidden)return;
+  const sid=current;nativePollBusy=true;
+  try{
+    const progress=await api('/sessions/'+sid+'/native-progress');if(current!==sid||busy)return;
+    nativeProject=progress.project;if(nativeLabel.textContent!==progress.phase+' ')nativeLabel.textContent=progress.phase+' ';nativeBanner.hidden=!progress.active;
+    if(progress.latest_message_id>nativeCursor){
+      const value=await api('/sessions/'+sid);if(current!==sid||busy)return;
+      const c=$('conversation'),follow=c.scrollHeight-c.scrollTop-c.clientHeight<220;
+      $('messages').replaceChildren();value.messages.forEach(m=>addMessage(m.role,m.content,m.files,m.sources));
+      nativeCursor=value.messages.reduce((v,m)=>Math.max(v,m.id||0),0);if(follow)scrollBottom();
+      if($('library-dialog')?.open&&typeof refreshLibrary==='function')await refreshLibrary();
+    }
+  }catch(_){}finally{nativePollBusy=false;}
+},5000);
 const hash=new URLSearchParams(location.hash.slice(1));
 if(hash.has('activate')||hash.has('reset')){const type=hash.has('activate')?'activate':'reset';linkToken=hash.get(type);history.replaceState(null,'','/');showAuth(type);}else boot();

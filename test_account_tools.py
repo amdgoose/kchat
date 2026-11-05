@@ -1,5 +1,7 @@
 import json
 import base64
+import io
+import zipfile
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -16,6 +18,8 @@ class AccountToolTests(unittest.TestCase):
     def session(self):
         sid=a.secrets.token_hex(16);native='native-'+sid
         with a.db() as c:c.execute('INSERT INTO sessions(id,owner,native,title,updated) VALUES (?,?,?,?,?)',(sid,self.owner,native,'QA',time.time()))
+        # Positive transport tests start with a real user request, not tool-only authority.
+        with a.db() as c:c.execute('INSERT INTO messages(session,role,content,files,created) VALUES (?,?,?,?,?)',(sid,'user','Envoie-moi le fichier par email et WhatsApp.','[]',time.time()))
         return sid,native
 
     def test_identity_and_missing_phone(self):
@@ -216,6 +220,33 @@ class AccountToolTests(unittest.TestCase):
             self.assertEqual(t.site({'action':'read','path':'index.html'},native)['content'],'<h1>Bonjour</h1>')
             with patch.object(t,'LIMIT',1):
                 with self.assertRaises(ValueError):t.site({'action':'publish','files':[{'path':'index.html','content':'Over quota'}]},native)
+
+    def test_site_zip_download_is_real_and_owned(self):
+        sid,native=self.session()
+        stream=io.BytesIO()
+        with zipfile.ZipFile(stream,'w') as z:z.writestr('calc',b'ELF test fixture')
+        raw=stream.getvalue()
+        fid=a.secrets.token_hex(24);(a.DATA/'files'/fid).write_bytes(raw)
+        with a.db() as c:c.execute('INSERT INTO files VALUES (?,?,?,?,?,?)',(fid,self.owner,'calc.zip','application/zip',len(raw),time.time()))
+        with tempfile.TemporaryDirectory() as d,patch.object(t,'SITES',Path(d)):
+            result=t.site({'action':'publish','files':[{'path':'calc/calc.zip','file_id':fid}]},native)
+            self.assertEqual(result['files'][0]['url'],result['url']+'calc/calc.zip')
+            self.assertEqual((Path(d)/'person_test/calc/calc.zip').read_bytes(),raw)
+            with self.assertRaises(ValueError):t.site({'action':'publish','files':[{'path':'fake.zip','content':'{b64}'}]},native)
+            (a.DATA/'files'/fid).write_bytes(b'not a ZIP')
+            with self.assertRaises(ValueError):t.site({'action':'publish','files':[{'path':'bad.zip','file_id':fid}]},native)
+            (a.DATA/'files'/fid).write_bytes(raw)
+            with a.db() as c:
+                c.execute('INSERT INTO users SELECT ?,?,first,last,phone,whatsapp,password,created FROM users WHERE id=?',('another-account','another@example.invalid',self.owner))
+                c.execute('UPDATE files SET owner=? WHERE id=?',('another-account',fid))
+            with self.assertRaises(ValueError):t.site({'action':'publish','files':[{'path':'foreign.zip','file_id':fid}]},native)
+
+    def test_workspace_export_returns_direct_private_link(self):
+        import sandbox_tools as sandbox
+        with patch.object(sandbox,'call',return_value={'attachment_id':'abc','name':'calc.zip'}),patch.dict(sandbox.os.environ,{'KCHAT_ORIGIN':'https://kchat.toure.pro'}):
+            result=sandbox.workspace({'action':'export','path':'calc.zip'},'native')
+        self.assertEqual(result['download_url'],'https://kchat.toure.pro/api/files/abc')
+        self.assertIn('file_id',result['instruction'])
 
     def test_compressed_session_keeps_identity(self):
         sid,native=self.session()

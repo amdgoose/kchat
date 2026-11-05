@@ -1,6 +1,7 @@
 """Thin native tool adapters. The browser never receives account DB or host credentials."""
 import httpx
 import json
+import os
 import account_tools as account
 
 
@@ -33,12 +34,30 @@ def inline_image_requested(native):
     text=(row[0] if row else '').lower()
     return bool(re.search(r'\b(images?|photos?|pictures?)\b',text)
                 and re.search(r'affich|montr|\bici\b|\bjoin|\bshow\b|\bdisplay\b|\battach',text))
-def workspace(args,native):return call('file',args,native)
+def workspace(args,native):
+    result=call('file',args,native)
+    if result.get('attachment_id'):
+        origin=os.environ.get('KCHAT_ORIGIN','https://kchat.toure.pro').rstrip('/')
+        result['download_url']=origin+'/api/files/'+result['attachment_id']
+        result['instruction']='Ce vrai fichier est joint au chat. Pour un lien direct privé, donne download_url ; il fonctionne avec la connexion KChat du propriétaire. Pour un lien PUBLIC sur son site explicitement demandé, appelle khassoum_site action=publish avec path=nom.zip et file_id=attachment_id, puis donne files[].url. Aucun service tiers, base64 ni docker cp nécessaire.'
+    return result
+
+def rea(args,native):
+    account.identity(native)
+    key=(account.DATA/'tools-bridge.key').read_text().strip()
+    response=httpx.post('http://127.0.0.1:9121/rea/call',headers={'X-KChat-Tools':key},json={'native':native,'args':args},timeout=340)
+    response.raise_for_status();return response.json()
 
 def application(args,native):
     account.identity(native)
     key=(account.DATA/'tools-bridge.key').read_text().strip()
     response=httpx.post('http://127.0.0.1:9121/applications/create',headers={'X-KChat-Tools':key},json={'native':native,'args':args},timeout=960)
+    response.raise_for_status();return response.json()
+
+def native_project(args,native):
+    account.identity(native)
+    key=(account.DATA/'tools-bridge.key').read_text().strip()
+    response=httpx.post('http://127.0.0.1:9121/native/projects',headers={'X-KChat-Tools':key},json={'native':native,'args':args},timeout=45)
     response.raise_for_status();return response.json()
 
 

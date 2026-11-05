@@ -5,7 +5,7 @@ import re
 # until its whitespace boundary, so even one-character upstream chunks cannot
 # disclose the first half of a path or media marker.
 PRIVATE_REFERENCE = re.compile(
-    r'MEDIA\s*:|data:[\w/+.-]*|file:/|sandbox:/'
+    r'MEDIA\s*:|data:[\w/+.-]*|file:/|sandbox:/|kchat:'
     r'|(?<![\w:/])/(?:home|srv|tmp|var|root|mnt|opt|usr|run|etc|Users|workspace)/'
     r'|(?<!\w)[A-Z]:[\\/]',
     re.IGNORECASE,

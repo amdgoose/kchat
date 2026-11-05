@@ -91,12 +91,14 @@ function renderTree(){
   function branch(parent){const ul=document.createElement('ul');ul.className='file-tree';
     const children=libraryNodes.filter(n=>(n.parent||null)===parent).sort((a,b)=>(a.kind===b.kind?0:a.kind==='folder'?-1:1)||a.name.localeCompare(b.name,I18N.locale));
     for(const n of children){const li=document.createElement('li');const row=document.createElement('div');row.className='node-row '+n.kind;
-      const check=document.createElement('input');check.type='checkbox';check.checked=isSelected(n);check.setAttribute('aria-label',T('Sélection')+' : '+n.name);check.onchange=()=>toggleNode(n,check.checked);
+      const application=n.status==='application';
+      const check=document.createElement('input');check.type='checkbox';check.disabled=application;check.checked=isSelected(n);check.setAttribute('aria-label',T('Sélection')+' : '+n.name);check.onchange=()=>toggleNode(n,check.checked);
       if(n.kind==='folder'&&!check.checked)check.indeterminate=libraryNodes.some(child=>under(child.id,n.id)&&isSelected(child));
       const main=document.createElement('button');main.type='button';main.className='node-main';const icon=document.createElement('span');icon.className='node-icon';icon.textContent=n.kind==='folder'?(expandedFolders.has(n.id)?'▾':'▸'):'▤';const name=document.createElement('span');name.className='node-name';name.textContent=n.name;main.append(icon,name);
-      main.onclick=()=>{if(n.kind==='folder'){if(expandedFolders.has(n.id))expandedFolders.delete(n.id);else expandedFolders.add(n.id);$('library-destination').value=n.id;renderTree();}else previewDocument(n.id);};
+      main.onclick=()=>{if(n.kind==='folder'){if(expandedFolders.has(n.id))expandedFolders.delete(n.id);else expandedFolders.add(n.id);$('library-destination').value=n.id;renderTree();}else if(application){const link=document.createElement('a');link.href='/api/files/'+encodeURIComponent(n.file);link.click();}else previewDocument(n.id);};
       if(n.kind==='folder')main.setAttribute('aria-expanded',String(expandedFolders.has(n.id)));
       const meta=document.createElement('span');meta.className='node-meta';meta.textContent=n.kind==='folder'?'':formatBytes(n.size)+' · '+T(n.status==='ready'?'Indexé':'Aucun texte lisible');
+      if(application)meta.textContent=formatBytes(n.size)+' · Application Windows';
       if(n.extraction?.ocr_pages)meta.textContent+=' · OCR';
       if(n.extraction?.truncated||n.extraction?.empty_pages?.length)meta.textContent+=' · '+T('Extraction partielle');
       const actions=document.createElement('div');actions.className='node-actions';
@@ -141,5 +143,5 @@ async function previewDocument(id,excerpt){
     $('library-preview-text').textContent=(warnings.length?warnings.join('\n')+'\n\n':'')+(r.text||T('Aucun texte lisible'));
   }catch(e){$('library-preview-text').textContent=T(e.message);}
 }
-function renderSources(container,sources){container.replaceChildren();for(const s of sources||[]){const button=labelButton('Sources documentaires',()=>previewDocument(s.id,s.excerpt),'source-link');button.textContent='['+s.number+'] '+s.name+' · #'+s.excerpt;button.classList.add('source-title');container.append(button);}}
+function renderSources(container,sources){container.replaceChildren();for(const s of sources||[]){const button=labelButton('Sources documentaires',()=>s.complete&&typeof productReadDocument==='function'?productReadDocument(s.id):previewDocument(s.id,s.excerpt),'source-link');button.textContent='['+s.number+'] '+s.name+(s.complete?' · '+T('Lecture complète')+' · '+s.covered_excerpts+' extraits':s.page?' · p. '+s.page:' · #'+s.excerpt);button.classList.add('source-title');container.append(button);}}
 applyPreferences(accountPreferences||preferences);

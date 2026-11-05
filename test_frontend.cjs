@@ -6,7 +6,7 @@ const nodes = new Map(), calls = [];let serverSessions=[];
 function element(id='') {
   return {id,hidden:true,value:'',disabled:false,children:[],listeners:{},dataset:{},
     classList:{toggle(){},add(){},remove(){}},append(...children){this.children.push(...children)},
-    replaceChildren(){this.children=[]},focus(){},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn},showModal(){this.open=true},close(){this.open=false},
+    replaceChildren(){this.children=[]},after(){},focus(){},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn},showModal(){this.open=true},close(){this.open=false},
     get elements(){return new Proxy({}, {get:(_,name)=>node('field-'+String(name))})}};
 }
 function node(id){if(!nodes.has(id))nodes.set(id,element(id));return nodes.get(id)}
@@ -14,7 +14,7 @@ const context=vm.createContext({
   atob,
   document:{getElementById:node,createElement:()=>element(),querySelectorAll:()=>[],addEventListener(){}},
   fetch:async(url,options)=>{calls.push({url,options});if(url==='/api/sessions')return {ok:true,json:async()=>serverSessions};if(url.endsWith('/delete')){serverSessions=[];return {ok:true,json:async()=>({ok:true})}}return {ok:true,json:async()=>({id:'fixture123',name:'note.txt',mime:'text/plain',size:14})}},
-  console,URLSearchParams,TextDecoder,setTimeout,clearTimeout,setInterval,clearInterval,navigator:{},history:{},location:{hash:''}
+  console,URLSearchParams,TextDecoder,setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},navigator:{},history:{},location:{hash:''}
 });
 const source=fs.readFileSync(__dirname+'/static/app.js','utf8').split('const hash=new URLSearchParams')[0];
 vm.runInContext(fs.readFileSync(__dirname+'/static/vendor/markdown-it.min.js','utf8'),context);
@@ -64,6 +64,17 @@ async function run(){
   assert.equal(calls.filter(c=>c.url==='/api/sessions/delete-test/delete').length,1);
   assert.equal(node('delete-session-dialog').open,false);
   assert.equal(vm.runInContext('current',context),null);
+  const raw='Voici ta vidéo :\n![Vidéo](kchat://attachment/'+ 'f'.repeat(48) +'?mime=video/mp4)';
+  const rendered=context.addMessage('assistant',raw,[
+    {id:'video-owned',name:'clip.mp4',mime:'video/mp4'},
+    {id:'image-owned',name:'photo.png',mime:'image/png'}
+  ]);
+  assert.match(rendered.text.innerHTML,/Voici ta vidéo/);
+  assert.doesNotMatch(rendered.text.innerHTML,/kchat:|attachment\/|mime=/);
+  assert.equal(rendered.media.children.length,2);
+  assert.equal(rendered.media.children[0].src,'/api/files/video-owned');
+  assert.equal(rendered.media.children[0].controls,true);
+  assert.equal(rendered.media.children[1].children[0].src,'/api/files/image-owned');
   console.log('PASS: file drop uses authenticated upload and preview; text drop; oversized-file rejection; hidden-field validation.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});

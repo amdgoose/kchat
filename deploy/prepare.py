@@ -43,6 +43,7 @@ def render(text,c):
     replacements={
         '/home/arnaud/HERMES/.hermes-web/profiles/public/.env':root+'/mail.env',
         '/home/arnaud/HERMES/.hermes-web':home,
+        '/home/arnaud/HERMES':root,
         '/home/arnaud/HERMES/tools/site-chat':app+'/integrations',
         '/home/arnaud/HERMES/tools/kchat':app,
         '/home/arnaud/HERMES/.venv/bin/python':c['python'],
@@ -77,7 +78,7 @@ def prepare(c,dest):
     dest.mkdir(parents=True,exist_ok=True);app=dest/'app';app.mkdir()
     for p in sorted(SOURCE.rglob('*')):
         rel=p.relative_to(SOURCE)
-        if not p.is_file() or p.is_symlink() or any(x in {'.git','__pycache__','deploy','docs','legacy','build','runtime','.venv','node_modules'} for x in rel.parts):continue
+        if not p.is_file() or p.is_symlink() or any(x in {'.git','__pycache__','deploy','docs','legacy','build','runtime','.venv','node_modules','qa','.pytest_cache'} for x in rel.parts):continue
         if p.suffix in ('.db','.sqlite3','.key','.pem','.pyc') or p.name.startswith('.env') or p.name=='deployment.toml':continue
         if p.name.startswith('test_') or p.suffix=='.cjs':continue
         out=app/rel;out.parent.mkdir(parents=True,exist_ok=True)
@@ -128,6 +129,12 @@ server {{
     ssl_certificate_key /etc/letsencrypt/live/{domain}/privkey.pem;
     client_max_body_size 50m;
     add_header Strict-Transport-Security "max-age=31536000" always;
+    location /s/ {{
+        access_log off;
+        proxy_pass http://127.0.0.1:{c['web_port']};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }}
     location / {{
         proxy_pass http://127.0.0.1:{c['web_port']};
         proxy_http_version 1.1;

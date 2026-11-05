@@ -23,11 +23,13 @@ import document_agent
 import application_agent
 import runtime_state
 import native_capabilities
+import rea_update
 import socketserver
 from public_proxy import Server,Handler,public_addresses
 
 ROOT=account.DATA/'sandboxes'
-IMAGE='kchat-private-tools:application-pipeline-v8'
+IMAGE='kchat-private-tools:rea-v2'
+UPDATER=rea_update.Updater(account.DATA,Path(__file__).resolve().parent)
 MAX_BOXES=6
 boxes={};locks={};catalog_lock=threading.RLock()
 KEY=account.DATA/'tools-bridge.key'
@@ -50,7 +52,7 @@ class NativeRPC(socketserver.StreamRequestHandler):
             if name=='_model_chat':
                 for item in native_capabilities.inference(native,args):self.wfile.write(json.dumps(item,ensure_ascii=False).encode()+b'\n');self.wfile.flush()
                 return
-            result=native_capabilities.dispatch(name,args,native)
+            result=run_rea(u,native,args) if name=='kchat_rea' else native_capabilities.dispatch(name,args,native)
             self.wfile.write(json.dumps(result,ensure_ascii=False).encode()+b'\n')
         except Exception as error:
             try:self.wfile.write(json.dumps({'error':str(error)[:600]}).encode()+b'\n')
@@ -88,7 +90,21 @@ def stop(owner):
 
 def ensure(owner):
     with catalog_lock:
-        if owner in boxes:return boxes[owner]
+        active_image=rea_update.descriptor(account.DATA)['image']
+        if owner in boxes:
+            box=boxes[owner]
+            if ':' not in owner and box.get('image',IMAGE)!=active_image and not box.get('active_calls',0) and time.time()-box['used']>2:
+                try:activity=worker_call(box,{'kind':'native_activity'},timeout=25) if box.get('native_initialized') else {'running':False}
+                except Exception:return box
+                if not activity.get('running') and not activity.get('error'):
+                    # Persist the workspace before replacing an idle container.
+                    # A quota or snapshot failure keeps the old container alive.
+                    try:
+                        if ':' not in owner:runtime_state.save(owner,worker_call(box,{'kind':'state_export'}))
+                    except Exception:return box
+                    stop(owner)
+                else:return box
+            else:return box
         if len(boxes)>=MAX_BOXES:raise ValueError('Tous les espaces de travail sont occupés. Réessaie dans quelques minutes.')
         name='kchat-box-'+hashlib.sha256(owner.encode()).hexdigest()[:24]
         path=ROOT/hashlib.sha256(owner.encode()).hexdigest()[:24];path.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -96,19 +112,19 @@ def ensure(owner):
         proxy=Server(str(sock),Handler);sock.chmod(0o600)
         threading.Thread(target=proxy.serve_forever,daemon=True).start()
         rpc_socket=path/'tools.sock';rpc_socket.unlink(missing_ok=True)
-        box={'name':name,'proxy':proxy,'used':time.time(),'native':None,'state_loaded':False,'native_used':False}
+        box={'name':name,'proxy':proxy,'used':time.time(),'native':None,'state_loaded':False,'native_used':False,'image':active_image,'active_calls':0}
         rpc=NativeServer(str(rpc_socket),NativeRPC);rpc_socket.chmod(0o600);rpc.owner=owner.split(':',1)[0];rpc.box=box
         box['rpc']=rpc;threading.Thread(target=rpc.serve_forever,daemon=True).start()
         try:
             docker(['run','-d','--name',name,'--label','kchat.private-tools=1','--network','none','--read-only','--init',
                 '--dns','127.0.0.1','--sysctl','net.ipv4.ip_unprivileged_port_start=0',
                 '--user',str(os.getuid())+':'+str(os.getgid()),'--cap-drop=ALL','--security-opt=no-new-privileges',
-                '--pids-limit','256','--memory','3072m','--cpus','2','--log-driver','none',
-                '--tmpfs','/tmp:rw,nosuid,nodev,size=256m,mode=1777',
-                '--tmpfs','/workspace:rw,exec,nosuid,nodev,size=768m,mode=1777',
+                '--pids-limit','256','--memory','6144m','--cpus','2','--log-driver','none',
+                '--tmpfs','/tmp:rw,nosuid,nodev,size=512m,mode=1777',
+                '--tmpfs','/workspace:rw,exec,nosuid,nodev,size=1536m,mode=1777',
                 '--mount','type=bind,source=/home/arnaud/.hermes/hermes-agent/skills,target=/opt/hermes-skills/bundled,readonly',
                 '--mount','type=bind,source=/home/arnaud/.hermes/hermes-agent/optional-skills,target=/opt/hermes-skills/optional,readonly',
-                '--mount','type=bind,source='+str(path)+',target=/proxy,readonly',IMAGE],timeout=40)
+                '--mount','type=bind,source='+str(path)+',target=/proxy,readonly',active_image],timeout=40)
             boxes[owner]=box
             for attempt in range(40):
                 try:
@@ -126,8 +142,11 @@ def ensure(owner):
             proxy.shutdown();proxy.server_close();stop(owner);raise
 
 def worker_call(box,args,timeout=330):
-    result=docker(['exec','-i',box['name'],'python','-I','-S','/opt/worker.py','call'],input=json.dumps(args).encode(),timeout=timeout)
-    if len(result.stdout)>(260 if args.get('kind')=='state_export' else 65)*1024*1024:raise ValueError('Résultat trop volumineux.')
+    with catalog_lock:box['active_calls']=box.get('active_calls',0)+1
+    try:result=docker(['exec','-i',box['name'],'python','-I','-S','/opt/worker.py','call'],input=json.dumps(args).encode(),timeout=timeout)
+    finally:
+        with catalog_lock:box['active_calls']-=1
+    if len(result.stdout)>(270 if args.get('kind') in ('state_export','native_file') else 65)*1024*1024:raise ValueError('Résultat trop volumineux.')
     return json.loads(result.stdout)
 
 def run_native(u,native,kind,args):
@@ -157,7 +176,7 @@ def run_native(u,native,kind,args):
         if not u.get('_agent_run'):
             with account.db() as db:
                 personal.active(db,u['id']);db.execute('INSERT OR REPLACE INTO personal_browser VALUES (?,?)',(u['id'],state))
-    if (kind in ('native','native_original','native_catalog','native_tick','execute','file') or (kind=='browser' and result.get('downloaded'))) and not u.get('_agent_run'):
+    if (kind in ('native','native_original','native_catalog','native_tick','execute','file','rea') or (kind=='browser' and result.get('downloaded'))) and not u.get('_agent_run'):
         try:
             with owner_lock(scope):runtime_state.save(u['id'],worker_call(box,{'kind':'state_export'}))
         except ValueError as error:
@@ -190,12 +209,12 @@ def run_command(u,args):
         if kind=='browser' and r:a['storage']=json.loads(r[0])
         if kind=='file' and a.get('action')=='import':
             f=account.file_for(u,a.get('file'));data=f['path'].read_bytes()
-            if len(data)>20*1024*1024:raise ValueError('Import limité à 20 Mo.')
+            if len(data)>200_000_000:raise ValueError('Import limité à 200 Mo.')
             a['data']=base64.b64encode(data).decode();a['path']=a.get('path') or f['name']
         box=ensure(scope);box['used']=time.time();box['native']=u.get('_native') or box.get('native')
         try:
             result=docker(['exec','-i',box['name'],'python','-I','-S','/opt/worker.py','call'],input=json.dumps(a).encode(),timeout=125)
-            if len(result.stdout)>30*1024*1024:raise ValueError('Résultat trop volumineux.')
+            if len(result.stdout)>(270_000_000 if kind=='file' and a.get('action')=='export' else 30*1024*1024):raise ValueError('Résultat trop volumineux.')
             result=json.loads(result.stdout)
         except Exception:
             stop(scope);raise ValueError('L’espace de travail a été interrompu. Les documents déjà exportés sont conservés ; les fichiers temporaires doivent être recréés.')
@@ -214,8 +233,11 @@ def run_command(u,args):
 
 def export(u,result):
     data=base64.b64decode(result['data'],validate=True)
-    if len(data)>20*1024*1024:raise ValueError('Export limité à 20 Mo.')
+    if len(data)>200_000_000:raise ValueError('Export limité à 200 Mo.')
     fid=secrets.token_hex(24);name=Path(result['name']).name[:150];mime=mimetypes.guess_type(name)[0] or 'application/octet-stream'
+    # A model cannot evade the document/task boundary by generating a PDF with Python.
+    import turn_policy
+    turn_policy.guard_delivery_file(u,{'mime':mime})
     path=account.DATA/'files'/fid
     try:
         path.write_bytes(data);path.chmod(0o600)
@@ -272,6 +294,8 @@ async def lifespan(app):
     done=threading.Event();thread=threading.Thread(target=maintenance,args=(done,),daemon=True);thread.start()
     agent_jobs.stopping=False
     planner=asyncio.create_task(agent_jobs.scheduler())
+    import native_autorepair
+    native_planner=asyncio.create_task(native_autorepair.scheduler(account.DATA))
     yield
     agent_jobs.stopping=True
     with account.db() as c:owners=[r[0] for r in c.execute("SELECT DISTINCT owner FROM agent_runs WHERE state IN ('starting','running','cancel_requested','stopping')")]
@@ -279,7 +303,10 @@ async def lifespan(app):
         try:await agent_jobs.cancel_owner(owner,cancel_schedules=False)
         except Exception:logging.getLogger('kchat.tools').warning('Work still stopping on shutdown')
     planner.cancel()
+    native_planner.cancel()
     try:await planner
+    except asyncio.CancelledError:pass
+    try:await native_planner
     except asyncio.CancelledError:pass
     done.set();thread.join(timeout=95)
     for owner in list(boxes):stop(owner)
@@ -304,6 +331,74 @@ async def call(request:Request):
         logging.getLogger('kchat.tools').exception('Private tool execution failed')
         return {'success':False,'error':'Outil temporairement indisponible.'}
 
+
+def run_rea(u,native,args):
+    if not isinstance(args,dict):raise ValueError('Arguments REA invalides.')
+    u={**u,'_native':native}
+    allowed={'action','query','tool','target','parameters'}
+    forwarded={key:value for key,value in args.items() if key in allowed}
+    if not forwarded.get('tool') and isinstance(args.get('name'),str):forwarded['tool']=args['name']
+    if args.get('action')=='describe' and not forwarded.get('tool') and isinstance(args.get('names'),list) and args['names']:
+        forwarded['tool']=args['names'][0]
+    if args.get('action') in ('call','describe') and not forwarded.get('tool'):
+        raise ValueError('Paramètre tool manquant. Pour commencer avec ce binaire, appelle kchat_rea avec {"action":"call","tool":"binary_overview","file":"'+str(args.get('file','ID_DU_FICHIER'))+'","parameters":{}}. Ne relance pas catalog : le nom de l’opération doit être dans tool.')
+    if args.get('action')=='call':
+        params=args.get('parameters',{})
+        if not isinstance(params,dict):raise ValueError('parameters doit être un objet JSON.')
+        # The generic Hermes bridge has untyped args. Accept the same static
+        # operation fields flat or under parameters, while identity and all
+        # target paths remain broker-owned and excluded from this set.
+        fields={'procedure','pattern','address','document','length','direction','mode','case_sensitive','mask','start','end','limit','cursor','type','detail','integrity_policy','source_paths','type_names','glue_paths','candidate_paths','source','view','application','seed','native_observations','max_semantic_nodes','max_semantic_nodes_per_file','max_heap_mb','analysis_timeout_ms'}
+        if args.get('tool'):fields.add('name')
+        params={**{key:value for key,value in args.items() if key in fields},**params}
+        if params.get('regex') is False:params={key:value for key,value in params.items() if key!='regex'}
+        forwarded['parameters']=params
+    if args.get('action')=='call' and not args.get('file') and not args.get('target'):
+        import rea_mode
+        with account.db() as db:
+            last=db.execute("SELECT files FROM messages WHERE session=? AND role='user' AND files!='[]' ORDER BY id DESC LIMIT 1",(u['session'],)).fetchone()
+        if last:
+            candidates=[f['id'] for f in json.loads(last['files']) if isinstance(f,dict) and f.get('mime')==rea_mode.BINARY_MIME]
+            if len(candidates)==1:args={**args,'file':candidates[0]}
+    if args.get('action')=='call' and not args.get('file') and not args.get('target'):
+        raise ValueError('Cible manquante : fournis file=identifiant de pièce jointe ou target=/workspace/chemin dans les mêmes args que action=call et tool. Exemple : {"action":"call","tool":"binary_overview","file":"ID","parameters":{}}.')
+    if args.get('file') and args.get('action')=='call':
+        f=account.file_for(u,args['file'])
+        name=Path(f['name'].replace('\\','/')).name
+        path='rea-inputs/'+f['id']+'/'+name
+        imported=run_command(u,{'kind':'file','action':'import','file':f['id'],'path':path})
+        if imported.get('error'):raise ValueError(imported['error'])
+        forwarded['target']='/workspace/'+path
+    return run_native(u,native,'rea',forwarded)
+
+@app.post('/rea/update')
+async def update_rea(request:Request):
+    authorize(request)
+    if int(request.headers.get('Content-Length','0'))>3000:raise HTTPException(413,'Commande trop longue.')
+    payload=await request.json()
+    if not isinstance(payload,dict) or set(payload)-{'native','action','job'}:raise HTTPException(422,'Commande de mise à jour invalide.')
+    try:u=account.identity(payload.get('native'))
+    except ValueError:raise HTTPException(403,'Compte KChat requis.')
+    if not rea_update.allowed(account.DATA,u):raise HTTPException(403,'Mise à jour REA réservée au compte administrateur autorisé.')
+    action=payload.get('action','start')
+    if action=='status':return await asyncio.to_thread(UPDATER.status,payload.get('job'))
+    if action not in ('start','check'):raise HTTPException(422,'Action de mise à jour inconnue.')
+    try:return UPDATER.start(u['id'],check_only=action=='check')
+    except ValueError as error:raise HTTPException(422,str(error))
+
+@app.post('/rea/call')
+async def rea_call(request:Request):
+    authorize(request)
+    if int(request.headers.get('Content-Length','0'))>50000:raise HTTPException(413,'Requête REA trop longue.')
+    payload=await request.json()
+    try:
+        u=account.identity(payload.get('native'))
+        return await asyncio.to_thread(run_rea,u,payload['native'],payload.get('args',{}))
+    except (ValueError,TimeoutError) as error:
+        return {'success':False,'error':str(error)[:1000]}
+    except Exception:
+        logging.getLogger('kchat.rea').exception('REA request failed')
+        return {'success':False,'error':'Analyse REA interrompue ou indisponible. Ne prétends pas avoir analysé la cible.'}
 
 @app.post('/images/find')
 async def find_web_image(request:Request):
@@ -340,6 +435,15 @@ async def create_application(request:Request):
         logging.getLogger('kchat.applications').exception('Application creation failed')
         return {'success':False,'error':'La création de l’application n’a pas abouti. Aucun ancien binaire n’a été livré.'}
 
+@app.post('/native/projects')
+async def native_project(request:Request):
+    authorize(request)
+    if int(request.headers.get('Content-Length','0'))>8*1024*1024:raise HTTPException(413,'Révision native trop volumineuse.')
+    payload=await request.json()
+    import native_windows_chat
+    try:return await asyncio.to_thread(native_windows_chat.tool,payload.get('args',{}),payload.get('native'))
+    except (ValueError,LookupError) as error:return {'success':False,'error':str(error)}
+
 @app.post('/hermes/call')
 async def hermes_call(request:Request):
     authorize(request)
@@ -355,6 +459,10 @@ async def hermes_call(request:Request):
         if action!='call':raise ValueError('Action Hermes inconnue.')
         name=payload.get('name','')
         if not isinstance(name,str) or name.startswith('_'):raise ValueError('Nom d’outil Hermes invalide.')
+        if name=='kchat_rea':return await asyncio.to_thread(run_rea,u,payload['native'],payload.get('args',{}))
+        if name=='kchat_native_project':
+            import native_windows_chat
+            return await asyncio.to_thread(native_windows_chat.tool,payload.get('args',{}),payload['native'])
         return await asyncio.to_thread(native_capabilities.dispatch,name,payload.get('args',{}),payload['native'])
     except ValueError as error:return {'success':False,'error':str(error)}
     except Exception:
@@ -376,6 +484,8 @@ async def delete(request:Request):
             for scope in scopes:stop(scope)
             stop(owner)
     await asyncio.to_thread(cleanup)
+    from native_windows import Store
+    await asyncio.to_thread(Store(account.DATA).delete_owner,owner)
     return {'deleted':True}
 
 

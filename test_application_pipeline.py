@@ -58,7 +58,7 @@ class PipelineTests(unittest.TestCase):
    async def __aexit__(self,*args):pass
    async def post(self,*args,**kwargs):return SimpleNamespace(raise_for_status=lambda:None,json=lambda:{'attachment_id':fid})
   reviewer=AsyncMock(side_effect=[({'accepted':True,'issues':['Missing requested control']},{'model':'Qwen','tokens':{}}),({'accepted':True,'scenarios':[]},{'model':'Qwen','tokens':{}}),({'accepted':True,'scenarios':[]},{'model':'Qwen','tokens':{}})])
-  with patch.object(agent,'model',generate),patch.object(agent,'repair',generate),patch.object(agent,'terminal',terminal),patch.object(agent,'review',reviewer),patch.object(agent,'smoke',AsyncMock(side_effect=[ValueError('Invalid review event'),{'passed':True}])),patch.object(agent.httpx,'AsyncClient',return_value=Client()):
+  with patch('native_windows_chat.windows_intent',return_value=False),patch.object(agent,'model',generate),patch.object(agent,'repair',generate),patch.object(agent,'terminal',terminal),patch.object(agent,'review',reviewer),patch.object(agent,'smoke',AsyncMock(side_effect=[ValueError('Invalid review event'),{'passed':True}])),patch.object(agent.httpx,'AsyncClient',return_value=Client()):
    result=asyncio.run(agent.create({},native));self.assertTrue(result['success'],result)
    self.assertIn('type mismatch',diagnostics[1]);self.assertEqual(result['report']['attempts'],4)
    self.assertEqual(inputs[3],BUNDLE);self.assertIn('ROLLED BACK',diagnostics[3])
@@ -148,7 +148,7 @@ class PipelineTests(unittest.TestCase):
   with patch.object(agent,'alive',side_effect=[None,ValueError('cancelled')]),patch.object(agent.httpx,'AsyncClient',return_value=Client()):
    with self.assertRaisesRegex(ValueError,'cancelled'):asyncio.run(agent.complete({}, {'base_url':'http://127.0.0.1:9','api_key':'test'}, {'deadline':time.monotonic()+10},10))
   self.assertEqual(closed,[True])
- def test_chat_routes_windows_request_directly_and_does_not_claim_failed_delivery(self):
+ def test_legacy_builder_reports_only_verified_delivery(self):
   sid,native=self.session();fid=secrets.token_hex(24)
   key=a.DATA/'tools-bridge.key';key.write_text('isolated-test-key');self.addCleanup(lambda:key.unlink(missing_ok=True))
   artifact={'id':fid,'name':'app.zip','mime':'application/zip','size':10}
@@ -158,7 +158,7 @@ class PipelineTests(unittest.TestCase):
    async def __aexit__(self,*args):pass
    async def post(self,*args,**kwargs):return SimpleNamespace(raise_for_status=lambda:None,json=lambda:result)
   def forbidden(*args,**kwargs):raise AssertionError('The general Hermes loop must not generate this app')
-  with patch.object(a.httpx,'AsyncClient',return_value=Client()),patch.object(a.chat_stream,'stream',forbidden),patch.object(a.account_tools,'artifacts',return_value=[artifact]),patch('web_image_lookup.record_turn'):
+  with patch('native_windows_chat.windows_intent',return_value=False),patch.object(a.httpx,'AsyncClient',return_value=Client()),patch.object(a.chat_stream,'stream',forbidden),patch.object(a.account_tools,'artifacts',return_value=[artifact]),patch('web_image_lookup.record_turn'):
    reply=self.c.post('/api/sessions/'+sid+'/chat',headers=self.h,json={'text':'tu me fait une application windows ou je peux naviguer dans une fractale de Mandelbrot','files':[],'documents':[]})
    self.assertEqual(reply.status_code,200,reply.text)
    events=[json.loads(line[6:]) for line in reply.text.splitlines() if line.startswith('data: ')]

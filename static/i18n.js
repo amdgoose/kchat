@@ -145,6 +145,410 @@ const UI_STRINGS = {
  'Réponse interrompue.':['Response stopped.','Respuesta interrumpida.','Antwort abgebrochen.'],
  'La réponse n’a pas pu aboutir. Tu peux réessayer ; les messages déjà enregistrés sont conservés.':['The response could not finish. You can try again; saved messages are preserved.','La respuesta no pudo completarse. Puedes reintentarlo; los mensajes guardados se conservan.','Die Antwort konnte nicht abgeschlossen werden. Gespeicherte Nachrichten bleiben erhalten.']
 };
+// Product workspace, feedback and sharing controls.
+Object.assign(UI_STRINGS, {
+  "Projet": [
+    "Project",
+    "Proyecto",
+    "Projekt"
+  ],
+  "Projet de la conversation": [
+    "Conversation project",
+    "Proyecto de la conversación",
+    "Gesprächsprojekt"
+  ],
+  "Documents": [
+    "Documents",
+    "Documentos",
+    "Dokumente"
+  ],
+  "Recherche ciblée": [
+    "Targeted search",
+    "Búsqueda específica",
+    "Gezielte Suche"
+  ],
+  "Lecture complète": [
+    "Full reading",
+    "Lectura completa",
+    "Vollständige Lektüre"
+  ],
+  "Mon espace": [
+    "My space",
+    "Mi espacio",
+    "Mein Bereich"
+  ],
+  "Gérer les projets": [
+    "Manage projects",
+    "Gestionar proyectos",
+    "Projekte verwalten"
+  ],
+  "Sans projet": [
+    "No project",
+    "Sin proyecto",
+    "Ohne Projekt"
+  ],
+  "Mes projets": [
+    "My projects",
+    "Mis proyectos",
+    "Meine Projekte"
+  ],
+  "Nouveau projet": [
+    "New project",
+    "Nuevo proyecto",
+    "Neues Projekt"
+  ],
+  "Modifier le projet": [
+    "Edit project",
+    "Editar proyecto",
+    "Projekt bearbeiten"
+  ],
+  "Nom du projet": [
+    "Project name",
+    "Nombre del proyecto",
+    "Projektname"
+  ],
+  "Consignes du projet": [
+    "Project instructions",
+    "Instrucciones del proyecto",
+    "Projektanweisungen"
+  ],
+  "Documents du projet": [
+    "Project documents",
+    "Documentos del proyecto",
+    "Projektdokumente"
+  ],
+  "Ouvrir le projet": [
+    "Open project",
+    "Abrir proyecto",
+    "Projekt öffnen"
+  ],
+  "Supprimer le projet": [
+    "Delete project",
+    "Eliminar proyecto",
+    "Projekt löschen"
+  ],
+  "Nouvelle conversation dans ce projet": [
+    "New conversation in this project",
+    "Nueva conversación en este proyecto",
+    "Neues Gespräch in diesem Projekt"
+  ],
+  "Tous les projets": [
+    "All projects",
+    "Todos los proyectos",
+    "Alle Projekte"
+  ],
+  "Conversations": [
+    "Conversations",
+    "Conversaciones",
+    "Gespräche"
+  ],
+  "Livrables": [
+    "Deliverables",
+    "Entregables",
+    "Ergebnisse"
+  ],
+  "Mémoire": [
+    "Memory",
+    "Memoria",
+    "Erinnerungen"
+  ],
+  "Tâches et rappels": [
+    "Tasks and reminders",
+    "Tareas y recordatorios",
+    "Aufgaben und Erinnerungen"
+  ],
+  "Partages": [
+    "Shared results",
+    "Resultados compartidos",
+    "Geteilte Ergebnisse"
+  ],
+  "Ajouter un souvenir": [
+    "Add a memory",
+    "Añadir un recuerdo",
+    "Erinnerung hinzufügen"
+  ],
+  "Modifier le souvenir": [
+    "Edit memory",
+    "Editar recuerdo",
+    "Erinnerung bearbeiten"
+  ],
+  "Nom du souvenir": [
+    "Memory name",
+    "Nombre del recuerdo",
+    "Name der Erinnerung"
+  ],
+  "Souvenir": [
+    "Memory",
+    "Recuerdo",
+    "Erinnerung"
+  ],
+  "Oublier": [
+    "Forget",
+    "Olvidar",
+    "Vergessen"
+  ],
+  "Partager": [
+    "Share",
+    "Compartir",
+    "Teilen"
+  ],
+  "Partager ce résultat": [
+    "Share this result",
+    "Compartir este resultado",
+    "Dieses Ergebnis teilen"
+  ],
+  "Expiration": [
+    "Expiration",
+    "Caducidad",
+    "Ablauf"
+  ],
+  "Créer le lien": [
+    "Create link",
+    "Crear enlace",
+    "Link erstellen"
+  ],
+  "Lien de partage": [
+    "Share link",
+    "Enlace para compartir",
+    "Freigabelink"
+  ],
+  "Copier le lien": [
+    "Copy link",
+    "Copiar enlace",
+    "Link kopieren"
+  ],
+  "Ouvrir le lien": [
+    "Open link",
+    "Abrir enlace",
+    "Link öffnen"
+  ],
+  "Révoquer le lien": [
+    "Revoke link",
+    "Revocar enlace",
+    "Link widerrufen"
+  ],
+  "Réponse utile": [
+    "Helpful response",
+    "Respuesta útil",
+    "Hilfreiche Antwort"
+  ],
+  "Signaler un problème": [
+    "Report a problem",
+    "Informar de un problema",
+    "Problem melden"
+  ],
+  "Quel problème as-tu rencontré ?": [
+    "What went wrong?",
+    "¿Qué problema has encontrado?",
+    "Was ist schiefgelaufen?"
+  ],
+  "Incorrect": [
+    "Incorrect",
+    "Incorrecto",
+    "Falsch"
+  ],
+  "Trop lent": [
+    "Too slow",
+    "Demasiado lento",
+    "Zu langsam"
+  ],
+  "Demande mal comprise": [
+    "Misunderstood request",
+    "Solicitud mal entendida",
+    "Anfrage missverstanden"
+  ],
+  "Fichier inutilisable": [
+    "Unusable file",
+    "Archivo inutilizable",
+    "Datei unbrauchbar"
+  ],
+  "Précision facultative": [
+    "Optional details",
+    "Detalles opcionales",
+    "Optionale Angaben"
+  ],
+  "Envoyer le retour": [
+    "Send feedback",
+    "Enviar comentarios",
+    "Feedback senden"
+  ],
+  "Retour enregistré.": [
+    "Feedback saved.",
+    "Comentario guardado.",
+    "Feedback gespeichert."
+  ],
+  "Tâches programmées": [
+    "Scheduled tasks",
+    "Tareas programadas",
+    "Geplante Aufgaben"
+  ],
+  "Rappels": [
+    "Reminders",
+    "Recordatorios",
+    "Erinnerungen"
+  ],
+  "Historique des exécutions": [
+    "Run history",
+    "Historial de ejecuciones",
+    "Ausführungsverlauf"
+  ],
+  "Suspendre": [
+    "Pause",
+    "Pausar",
+    "Pausieren"
+  ],
+  "Reprendre": [
+    "Resume",
+    "Reanudar",
+    "Fortsetzen"
+  ],
+  "Révoqué": [
+    "Revoked",
+    "Revocado",
+    "Widerrufen"
+  ],
+  "Expiré": [
+    "Expired",
+    "Caducado",
+    "Abgelaufen"
+  ],
+  "À venir": [
+    "Upcoming",
+    "Próximo",
+    "Anstehend"
+  ],
+  "Suspendu": [
+    "Paused",
+    "Pausado",
+    "Pausiert"
+  ],
+  "Annulé": [
+    "Cancelled",
+    "Cancelado",
+    "Abgebrochen"
+  ],
+  "Terminé": [
+    "Completed",
+    "Completado",
+    "Abgeschlossen"
+  ],
+  "Échec": [
+    "Failed",
+    "Error",
+    "Fehlgeschlagen"
+  ],
+  "Envoi en cours": [
+    "Sending",
+    "Enviando",
+    "Wird gesendet"
+  ],
+  "Interrompu": [
+    "Interrupted",
+    "Interrumpido",
+    "Unterbrochen"
+  ],
+  "À vérifier": [
+    "Needs review",
+    "Requiere revisión",
+    "Prüfung erforderlich"
+  ],
+  "Annulation demandée": [
+    "Cancellation requested",
+    "Cancelación solicitada",
+    "Abbruch angefordert"
+  ],
+  "Arrêt en cours": [
+    "Stopping",
+    "Deteniendo",
+    "Wird beendet"
+  ],
+  "Démarrage": [
+    "Starting",
+    "Iniciando",
+    "Wird gestartet"
+  ],
+  "Attends la fin de la réponse.": [
+    "Wait for the response to finish.",
+    "Espera a que termine la respuesta.",
+    "Warte auf das Ende der Antwort."
+  ],
+  "Aucune conversation.": [
+    "No conversations.",
+    "No hay conversaciones.",
+    "Keine Gespräche."
+  ],
+  "Aucun souvenir enregistré.": [
+    "No saved memories.",
+    "No hay recuerdos guardados.",
+    "Keine gespeicherten Erinnerungen."
+  ],
+  "Aucun lien de partage.": [
+    "No share links.",
+    "No hay enlaces compartidos.",
+    "Keine Freigabelinks."
+  ],
+  "Aucune exécution.": [
+    "No runs yet.",
+    "No hay ejecuciones.",
+    "Noch keine Ausführungen."
+  ],
+  "Aucune consigne de projet.": [
+    "No project instructions.",
+    "Sin instrucciones del proyecto.",
+    "Keine Projektanweisungen."
+  ],
+  "Crée ton premier projet pour commencer.": [
+    "Create your first project to get started.",
+    "Crea tu primer proyecto para empezar.",
+    "Erstelle dein erstes Projekt, um loszulegen."
+  ],
+  "Oublier ce souvenir ?": [
+    "Forget this memory?",
+    "¿Olvidar este recuerdo?",
+    "Diese Erinnerung vergessen?"
+  ],
+  "Regroupe tes conversations, tes documents et tes livrables autour d’un même travail.": [
+    "Keep conversations, documents and deliverables together for each project.",
+    "Agrupa conversaciones, documentos y entregables de un mismo trabajo.",
+    "Bündle Gespräche, Dokumente und Ergebnisse für jedes Projekt."
+  ],
+  "Importe des documents dans la bibliothèque pour les ajouter au projet.": [
+    "Import documents into the library to add them to the project.",
+    "Importa documentos a la biblioteca para añadirlos al proyecto.",
+    "Importiere Dokumente in die Bibliothek, um sie dem Projekt hinzuzufügen."
+  ],
+  "Les fichiers créés dans les conversations apparaîtront ici.": [
+    "Files created in these conversations will appear here.",
+    "Los archivos creados en estas conversaciones aparecerán aquí.",
+    "Dateien aus diesen Gesprächen werden hier angezeigt."
+  ],
+  "Ces souvenirs sont utilisés entre tes conversations. Tu peux les corriger ou les oublier.": [
+    "These memories are used across your conversations. You can edit or forget them.",
+    "Estos recuerdos se utilizan entre tus conversaciones. Puedes corregirlos u olvidarlos.",
+    "Diese Erinnerungen werden in deinen Gesprächen verwendet. Du kannst sie bearbeiten oder löschen."
+  ],
+  "Toute personne disposant du lien pourra lire cette réponse et télécharger les fichiers cochés.": [
+    "Anyone with the link can read this answer and download the selected files.",
+    "Cualquier persona con el enlace podrá leer esta respuesta y descargar los archivos seleccionados.",
+    "Jede Person mit dem Link kann diese Antwort lesen und die ausgewählten Dateien herunterladen."
+  ],
+  "Tu peux révoquer ce lien dans Mon espace → Partages.": [
+    "You can revoke this link in My space → Shared results.",
+    "Puedes revocar este enlace en Mi espacio → Resultados compartidos.",
+    "Du kannst diesen Link unter Mein Bereich → Geteilte Ergebnisse widerrufen."
+  ],
+  "Demande un rappel ou une tâche programmée dans le chat pour commencer.": [
+    "Ask for a reminder or a scheduled task in the chat to get started.",
+    "Pide un recordatorio o una tarea programada en el chat para empezar.",
+    "Bitte im Chat um eine Erinnerung oder eine geplante Aufgabe, um loszulegen."
+  ],
+  "Supprimer le projet ? Les conversations et les fichiers seront conservés.": [
+    "Delete this project? Conversations and files will be kept.",
+    "¿Eliminar el proyecto? Se conservarán las conversaciones y los archivos.",
+    "Projekt löschen? Gespräche und Dateien bleiben erhalten."
+  ]
+});
+
 const I18N = (() => {
   let lang = localStorage.getItem('kchat-language') || 'fr';
   if (!['fr','en','es','de'].includes(lang)) lang='fr';
@@ -152,7 +556,7 @@ const I18N = (() => {
   const canonical=new Map();for(const [key,values]of Object.entries(UI_STRINGS))for(const value of values)canonical.set(value,key);
   const index=()=>({en:0,es:1,de:2})[lang];
   const t=text=>lang==='fr'?text:(UI_STRINGS[text]?.[index()]||text);
-  const excluded=e=>e?.closest('#messages .message-content,#messages .message-files,.session-item,#account-name,#account-avatar,#library-tree .node-name,#library-preview-text,.source-title');
+  const excluded=e=>e?.closest('#messages .message-content,#messages .message-files,.session-item,#account-name,#account-avatar,#library-tree .node-name,#library-preview-text,.source-title,.product-user-text,.product-session');
   function textNode(n){
     if(excluded(n.parentElement)||['SCRIPT','STYLE'].includes(n.parentElement?.tagName)||(n.parentElement?.tagName==='OPTION'&&n.parentElement.closest('.language-select')))return;
     let original=originals.get(n);

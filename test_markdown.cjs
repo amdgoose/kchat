@@ -30,5 +30,17 @@ for(const input of ['<script>alert(1)</script>','[x](javascript:alert%281%29)','
  const result=render(input);assert.doesNotMatch(result,/<script|<img|href="(?:javascript|data|file):/i);
 }
 assert.match(render('[site](https://example.com)'),/rel="noopener noreferrer"/);
+for(const media of [
+ '![Vidéo du chien courant](kchat://attachment/'+ 'f'.repeat(48) +'?mime=video/mp4))',
+ '![Image](KCHAT://attachment/'+ 'a'.repeat(48) +'?mime=image/png)',
+ 'kchat://attachment/'+ 'b'.repeat(48) +'?mime=video/mp4',
+ '[Télécharger](kchat://attachment/'+ 'c'.repeat(48) +'?mime=application/pdf)'
+]){
+ const text='Voici ton média :\n\n'+media+'\n\nBonne journée !';
+ const result=render(text);
+ assert.doesNotMatch(result,/kchat:|attachment\/|!\[|mime=|\?mime/i);
+ assert.match(result,/Voici ton média/);assert.match(result,/Bonne journée/);
+ for(let i=0;i<=text.length;i++)assert.doesNotMatch(render(text.slice(0,i)),/kchat:/i);
+}
 for(let i=0;i<=sample.length;i++)assert.equal(typeof render(sample.slice(0,i)),'string');
 console.log('PASS: tables, alignment, headings/lists, code, escaped pipes, safe links/HTML, every streaming prefix.');

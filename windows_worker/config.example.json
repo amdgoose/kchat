@@ -1,0 +1,5 @@
+{
+  "server": "https://kchat.toure.pro",
+  "root": "C:\\KChatWorker",
+  "token_file": "C:\\KChatWorker\\worker.token"
+}

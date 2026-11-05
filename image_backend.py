@@ -4,7 +4,7 @@ import json
 import sys
 import subprocess
 import urllib.request
-sys.path.insert(0, str(Path(__file__).resolve().parent/'integrations'))
+sys.path.insert(0, '/home/arnaud/HERMES/tools/site-chat')
 from media_context import remember, previous
 
 OFFICIAL_PORTRAIT = '/home/arnaud/HERMES/.hermes-web/generated-images/identity/khassoum-official.png'

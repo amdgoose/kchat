@@ -192,6 +192,8 @@ async def create(args,native):
     allowed={'content','title','source_file','request_id','format'}
     kind=args.get('format','pdf')
     if kind not in ('pdf','docx','xlsx'):raise ValueError('Format attendu : pdf, docx ou xlsx.')
+    import turn_policy
+    turn_policy.guard_document(u,kind)
     if not isinstance(args,dict) or set(args)-allowed:raise ValueError('Paramètres Documents invalides.')
     key=args.get('request_id','');title=args.get('title','')
     if not isinstance(key,str) or not re.fullmatch('[A-Za-z0-9_-]{8,80}',key):raise ValueError('request_id Documents requis, 8-80 caractères.')

@@ -12,7 +12,7 @@ import app as a
 import account_tools as account
 import image_references as references
 
-spec = importlib.util.spec_from_file_location('portrait_account_plugin', Path(__file__).parent/'plugins/kchat_account/__init__.py')
+spec = importlib.util.spec_from_file_location('portrait_account_plugin', Path('/home/arnaud/HERMES/.hermes-web/profiles/kchat/plugins/kchat_account/__init__.py'))
 plugin = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(plugin)
 

@@ -253,6 +253,11 @@ def result_for(row,u):
 
 async def create(args,native):
  init();u=account.identity(native);u['_native']=native;turn,request=request_text(u,args.get('request',''))
+ import native_windows_chat, rea_mode
+ with account.db() as db:
+  human=db.execute("SELECT content FROM messages WHERE session=? AND role='user' ORDER BY id DESC LIMIT 1",(u['session'],)).fetchone()
+ if native_windows_chat.windows_intent(request) or (human and rea_mode.enabled(human[0])):
+  return {'success':False,'redirect':'kchat_native_project','instruction':'Parcours Windows persistant obligatoire. Analyse REA si demandée puis appelle kchat_native_project create avec profile cpp-cmake/rust-cargo/csharp-dotnet/wezterm-ssh, request et vraies sources files. Lis contract si nécessaire. Ne lance pas le générateur Linux ; ne prétends pas avoir compilé.'}
  with account.db() as db:
   db.execute('BEGIN IMMEDIATE')
   old=db.execute('SELECT * FROM application_jobs WHERE owner=? AND session=? AND turn_id=?',(u['id'],u['session'],turn)).fetchone()

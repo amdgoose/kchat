@@ -3,5 +3,14 @@
   "source": "deployed KChat application; private runtime scripts extracted from immutable image",
   "hermes_commit": "09fbc27a4a9380d44d0ceda51f4da03fa27b18b8",
   "runtime_image": "kchat-private-tools:application-pipeline-v8",
-  "runtime_image_id": "sha256:68b3a32eb886d9ac83468a71c31005b0800fc7d7f78fc582f04cc36cfae35859"
+  "runtime_image_id": "sha256:68b3a32eb886d9ac83468a71c31005b0800fc7d7f78fc582f04cc36cfae35859",
+  "product_release": {
+    "date": "2026-11-05",
+    "guide": "docs/PRODUCT-2026-11.md",
+    "source": "current deployed application dependencies synchronized with the product workspace release",
+    "host_tests": 365,
+    "subtests": 62,
+    "browser": "desktop/mobile, four languages, public HTTPS acceptance",
+    "model_tested": "qwen3.6-35b-a3b"
+  }
 }
