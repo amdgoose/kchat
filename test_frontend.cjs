@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const nodes = new Map(), calls = [];let serverSessions=[];
+const nodes = new Map(), calls = [], intervals = [];let serverSessions=[], feedbackMessages=[];
 function element(id='') {
   return {id,hidden:true,value:'',disabled:false,children:[],listeners:{},dataset:{},
     classList:{toggle(){},add(){},remove(){}},append(...children){this.children.push(...children)},
@@ -13,8 +13,22 @@ function node(id){if(!nodes.has(id))nodes.set(id,element(id));return nodes.get(i
 const context=vm.createContext({
   atob,
   document:{getElementById:node,createElement:()=>element(),querySelectorAll:()=>[],addEventListener(){}},
-  fetch:async(url,options)=>{calls.push({url,options});if(url==='/api/sessions')return {ok:true,json:async()=>serverSessions};if(url.endsWith('/delete')){serverSessions=[];return {ok:true,json:async()=>({ok:true})}}return {ok:true,json:async()=>({id:'fixture123',name:'note.txt',mime:'text/plain',size:14})}},
-  console,URLSearchParams,TextDecoder,setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},navigator:{},history:{},location:{hash:''}
+  fetch:async(url,options)=>{
+    calls.push({url,options});
+    if(url==='/api/sessions')return {ok:true,json:async()=>serverSessions};
+    if(url==='/api/sessions/feedback-session/native-progress') {
+      return {ok:true,json:async()=>({latest_message_id:feedbackMessages.at(-1).id,active:false,phase:'',project:null})};
+    }
+    if(url==='/api/sessions/feedback-session') {
+      return {ok:true,json:async()=>({id:'feedback-session',title:'Feedback',messages:feedbackMessages,stats:{}})};
+    }
+    if(url.endsWith('/delete')) {
+      serverSessions=[];
+      return {ok:true,json:async()=>({ok:true})};
+    }
+    return {ok:true,json:async()=>({id:'fixture123',name:'note.txt',mime:'text/plain',size:14})};
+  },
+  console,URLSearchParams,TextDecoder,setTimeout,clearTimeout,setInterval:(callback,delay)=>{intervals.push({callback,delay});return intervals.length},clearInterval(){},navigator:{},history:{},location:{hash:''}
 });
 const source=fs.readFileSync(__dirname+'/static/app.js','utf8').split('const hash=new URLSearchParams')[0];
 vm.runInContext(fs.readFileSync(__dirname+'/static/vendor/markdown-it.min.js','utf8'),context);
@@ -75,6 +89,31 @@ async function run(){
   assert.equal(rendered.media.children[0].src,'/api/files/video-owned');
   assert.equal(rendered.media.children[0].controls,true);
   assert.equal(rendered.media.children[1].children[0].src,'/api/files/image-owned');
+  // The 5s background refresh must preserve controls and the saved vote when
+  // it replaces a streamed answer, including later native background results.
+  context.productAnswerControls=(message,record)=>{
+    const controls=element();controls.feedback=record.feedback;controls.messageId=record.id;
+    message.article.append(controls);
+  };
+  feedbackMessages=[{id:1,role:'user',content:'Question',files:[]},
+    {id:2,role:'assistant',content:'**Réponse formatée**',files:[],feedback:{vote:-1,reason:'slow'}}];
+  vm.runInContext("me={first:'Test'};current='feedback-session';nativeCursor=0",context);
+  const poll=intervals.find(interval=>interval.delay===5000).callback;
+  await poll();
+  let saved=node('messages').children[1];
+  assert.match(saved.children[1].innerHTML,/<strong>Réponse formatée<\/strong>/);
+  assert.equal(saved.children.at(-1).messageId,2);
+  assert.equal(saved.children.at(-1).feedback.vote,-1);
+  await poll();
+  assert.equal(node('messages').children[1],saved,'An unchanged response must keep its existing controls');
+  feedbackMessages.push({id:3,role:'assistant',content:'Résultat en arrière-plan',files:[]});
+  await poll();
+  assert.equal(node('messages').children[1].children.at(-1).messageId,2);
+  assert.equal(node('messages').children[2].children.at(-1).messageId,3);
+  await context.openSession('feedback-session');
+  assert.equal(node('messages').children[1].children.at(-1).feedback.vote,-1);
+  assert.equal(node('messages').children[2].children.at(-1).messageId,3);
   console.log('PASS: file drop uses authenticated upload and preview; text drop; oversized-file rejection; hidden-field validation.');
+  console.log('PASS: feedback controls and saved votes survive the background refresh and history rendering.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});

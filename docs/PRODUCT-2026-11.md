@@ -178,3 +178,7 @@ Validation du 5 novembre 2026 sur le serveur existant et sur une copie isolée.
 - Contrôles HTTPS depuis un poste extérieur réussis. Les comptes de recette en production et leurs données ont été supprimés après vérification.
 
 Les tests `sandbox/test_*` visent le système de fichiers et les compilateurs de leur image Docker. Ils se lancent séparément dans cette image, et sont exclus de la commande de tests hôte par `pytest.ini`.
+
+### Correction du rafraîchissement des retours
+
+Le rafraîchissement automatique à cinq secondes reconstruit désormais les messages avec le même rendu que l’historique, incluant les boutons de retour et de partage ainsi que le vote enregistré. Le curseur de suivi avance dès la réponse terminée pour éviter une reconstruction inutile. Le test frontend couvre une nouvelle réponse en arrière-plan, un rafraîchissement sans changement et la réouverture de l’historique. `qa/feedback_refresh.py` vérifie deux réponses réelles, dont un tableau Markdown, deux cycles de rafraîchissement, la persistance du vote, l’absence de doublons et les vues ordinateur/mobile.

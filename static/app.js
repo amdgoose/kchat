@@ -180,9 +180,9 @@ async function openSession(id) {
   try {
     const s = await api('/sessions/' + id); current = id; files = []; renderAttachments();
     nativeCursor=s.messages.reduce((v,m)=>Math.max(v,m.id||0),0);nativeBanner.hidden=true;
-    $('welcome').hidden = !!s.messages.length; $('messages').replaceChildren(); $('current-title').textContent = s.title;
+    $('welcome').hidden = !!s.messages.length; $('current-title').textContent = s.title;
     selectedDocuments=s.documents||[];if(typeof updateSelectionBadge==='function')updateSelectionBadge();
-    s.messages.forEach(m => { const rendered = addMessage(m.role, m.content, m.files, m.sources); if (m.role === 'assistant' && typeof productAnswerControls === 'function') productAnswerControls(rendered, m); });
+    renderSavedMessages(s.messages);
     if (typeof productSessionOpened === 'function') await productSessionOpened(id); stats(s.stats); closeHistory(); await refreshSessions(); scrollBottom();
     if (s.busy) { notice('chat-error', 'Une réponse est encore en cours. Elle sera enregistrée ici ; rouvre cette conversation dans un instant.'); }
     else notice('chat-error','');
@@ -210,6 +210,15 @@ function addMessage(role, content, attached = [], sources = []) {
   if(typeof renderSources==='function')renderSources(sourceBox,sources);
   if (role === 'assistant') { const copy = document.createElement('button'); copy.className = 'copy-button'; copy.textContent = 'Copier'; copy.onclick = async () => { try { await navigator.clipboard.writeText(text.innerText); copy.textContent = 'Copié'; setTimeout(()=>copy.textContent='Copier',1500); } catch(_) {copy.textContent='Sélectionne le texte pour le copier';} }; article.append(copy); }
   $('messages').append(article); return {text,media,article,sourceBox};
+}
+function renderSavedMessages(messages) {
+  $('messages').replaceChildren();
+  for (const message of messages) {
+    const rendered = addMessage(message.role, message.content, message.files, message.sources);
+    if (message.role === 'assistant' && typeof productAnswerControls === 'function') {
+      productAnswerControls(rendered, message);
+    }
+  }
 }
 function scrollBottom(force = true) { const c = $('conversation'); if (force || c.scrollHeight-c.scrollTop-c.clientHeight<220) c.scrollTop=c.scrollHeight; }
 function renderAttachments() {
@@ -266,7 +275,18 @@ async function send() {
       while((split=buffer.indexOf('\n\n'))!==-1){const frame=buffer.slice(0,split);buffer=buffer.slice(split+2);const data=frame.split('\n').find(l=>l.startsWith('data: '));if(!data)continue;const event=JSON.parse(data.slice(6));
         if(event.type==='delta'){answer+=event.text;assistant.text.textContent=answer;scrollBottom(false);}
         else if(event.type==='status'){activityPinned=!!event.persistent;$('activity-text').textContent=event.text;}
-        else if(event.type==='complete'){answer=event.text;assistant.text.innerHTML=markdown(answer);addFiles(assistant.media,event.files);if(typeof renderSources==='function')renderSources(assistant.sourceBox,event.sources||[]);stats(event.stats);if(typeof productAnswerControls==='function')productAnswerControls(assistant,{id:event.message_id,content:event.text,files:event.files,metrics:event.stats});done=true;}
+        else if(event.type==='complete') {
+          answer = event.text;
+          assistant.text.innerHTML = markdown(answer);
+          addFiles(assistant.media, event.files);
+          if (typeof renderSources === 'function') renderSources(assistant.sourceBox, event.sources || []);
+          stats(event.stats);
+          if (typeof productAnswerControls === 'function') {
+            productAnswerControls(assistant, {id: event.message_id, content: event.text, files: event.files, metrics: event.stats});
+          }
+          nativeCursor = Math.max(nativeCursor, event.message_id || 0);
+          done = true;
+        }
         else if(event.type==='error'){notice('chat-error',event.text,true);if(!answer)assistant.article.remove();done=true;}
       }
     }
@@ -288,7 +308,7 @@ setInterval(async()=>{
     if(progress.latest_message_id>nativeCursor){
       const value=await api('/sessions/'+sid);if(current!==sid||busy)return;
       const c=$('conversation'),follow=c.scrollHeight-c.scrollTop-c.clientHeight<220;
-      $('messages').replaceChildren();value.messages.forEach(m=>addMessage(m.role,m.content,m.files,m.sources));
+      renderSavedMessages(value.messages);
       nativeCursor=value.messages.reduce((v,m)=>Math.max(v,m.id||0),0);if(follow)scrollBottom();
       if($('library-dialog')?.open&&typeof refreshLibrary==='function')await refreshLibrary();
     }
