@@ -7,7 +7,7 @@ import math
 import re
 
 import httpx
-import yaml
+import hermes_yaml as yaml
 from fastapi import HTTPException
 
 log = logging.getLogger('kchat.search')

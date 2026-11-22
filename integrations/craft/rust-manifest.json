@@ -1,0 +1,17 @@
+[
+  {
+    "package": "rustc",
+    "version": "1.100.0 (0ef1bc386 2026-11-09)",
+    "sha256": "f1d0b1dec81dab6f523cd098507763487b0d4bd7fd2c87582f154128719be03b"
+  },
+  {
+    "package": "rust-std",
+    "version": "1.100.0 (0ef1bc386 2026-11-09)",
+    "sha256": "4591b6486594ded52ecd6135db95bf9355bbd3ca7a380888b141528bbcf9a5d4"
+  },
+  {
+    "package": "cargo",
+    "version": "0.101.0 (3acc79c0c 2026-11-05)",
+    "sha256": "7e29ce07d7c6e92d1826870575ba27d57fff6cb3e754aa57d99099cb88fab35d"
+  }
+]

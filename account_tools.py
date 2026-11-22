@@ -25,7 +25,12 @@ NATIVE_DB = Path(os.environ.get('KCHAT_NATIVE_DB','/home/arnaud/HERMES/.hermes-w
 SITES = Path(os.environ.get('KCHAT_SITES','/srv/kchat-sites'))
 MAIL_ENV = Path(os.environ.get('KCHAT_MAIL_ENV','/home/arnaud/HERMES/.hermes-web/profiles/public/.env'))
 MEDIA_ROOTS = [Path('/home/arnaud/HERMES/.hermes-web/generated-images'),Path('/home/arnaud/HERMES/.hermes-web/generated-videos')]
+WHATSAPP_SESSION = Path(os.environ.get('KCHAT_WHATSAPP_SESSION','/home/arnaud/HERMES/.hermes-web/platforms/whatsapp/session'))
 LIMIT = 500_000_000
+
+class DeliveryRejected(RuntimeError):
+    """The transport rejected this request before accepting a message."""
+    pass
 
 @contextmanager
 def db():
@@ -64,10 +69,15 @@ def identity(native):
         if candidate in seen:break
         seen.add(candidate)
         with db() as c:
-            row=c.execute('SELECT u.id,u.email,u.first,u.last,u.phone,u.whatsapp,s.id AS session FROM sessions s JOIN users u ON u.id=s.owner WHERE s.native=?',(candidate,)).fetchone()
+            row=c.execute('''SELECT u.id,u.email,u.first,u.last,u.phone,u.whatsapp,s.id AS session
+                FROM sessions s JOIN users u ON u.id=s.owner WHERE s.native=?
+                AND NOT EXISTS(SELECT 1 FROM kchat_disabled_accounts d WHERE d.owner=u.id)''',(candidate,)).fetchone()
             work=c.execute('SELECT id,kind,state FROM agent_runs WHERE native=?',(candidate,)).fetchone()
             if not row and work:
-                row=c.execute('SELECT u.id,u.email,u.first,u.last,u.phone,u.whatsapp,s.id AS session FROM agent_runs r JOIN users u ON u.id=r.owner JOIN sessions s ON s.id=r.parent_session AND s.owner=u.id WHERE r.native=?',(candidate,)).fetchone()
+                row=c.execute('''SELECT u.id,u.email,u.first,u.last,u.phone,u.whatsapp,s.id AS session
+                    FROM agent_runs r JOIN users u ON u.id=r.owner
+                    JOIN sessions s ON s.id=r.parent_session AND s.owner=u.id WHERE r.native=?
+                    AND NOT EXISTS(SELECT 1 FROM kchat_disabled_accounts d WHERE d.owner=u.id)''',(candidate,)).fetchone()
             if row and c.execute('SELECT 1 FROM admin_deletions WHERE owner=?',(row['id'],)).fetchone():
                 raise ValueError('Ce compte est en cours de suppression.')
         if row:
@@ -115,7 +125,17 @@ def artifacts(session,since):
 
 def file_for(u,key):
     with db() as c:
-        if key=='latest_uploaded_image':
+        if key in ('first_image','first_generated_image'):
+            if key=='first_generated_image':
+                row=c.execute('''SELECT f.* FROM account_artifacts a JOIN files f ON f.id=a.id
+                    WHERE a.owner=? AND a.session=? AND f.owner=? AND f.mime LIKE 'image/%'
+                    ORDER BY a.created,a.id LIMIT 1''',(u['id'],u['session'],u['id'])).fetchone()
+            else:
+                row=c.execute('''SELECT f.* FROM files f JOIN (
+                    SELECT a.id,a.created AS stamp FROM account_artifacts a WHERE a.owner=? AND a.session=?
+                    UNION ALL SELECT json_extract(j.value,'$.id'),m.created FROM messages m JOIN json_each(m.files) j WHERE m.session=?
+                    ) refs ON refs.id=f.id WHERE f.owner=? AND f.mime LIKE 'image/%' ORDER BY refs.stamp,f.id LIMIT 1''',(u['id'],u['session'],u['session'],u['id'])).fetchone()
+        elif key=='latest_uploaded_image':
             row=c.execute('''SELECT f.* FROM messages m JOIN json_each(m.files) j
                 JOIN files f ON f.id=json_extract(j.value,'$.id')
                 WHERE m.session=? AND m.role='user' AND f.owner=? AND f.mime LIKE 'image/%'
@@ -215,13 +235,20 @@ def send_email(u,subject,text,f):
         smtp.login(sender,password);smtp.send_message(msg)
 
 def send_whatsapp(u,text,f):
+    try:token=(WHATSAPP_SESSION/'.bridge-token').read_text(encoding='utf-8-sig').strip()
+    except OSError:raise DeliveryRejected('L’authentification du service WhatsApp est indisponible. Aucun envoi effectué.') from None
+    if len(token)<32:raise DeliveryRejected('L’authentification du service WhatsApp est indisponible. Aucun envoi effectué.')
     body={'chatId':u['phone'][1:]+'@s.whatsapp.net'}
     if f:
         kind=f['mime'].split('/')[0]
         body.update(filePath=str(f['path']),mediaType=kind if kind in ('image','video','audio') else 'document',caption=text,fileName=f['name'])
         endpoint='/send-media'
     else:body['message']=text;endpoint='/send'
-    r=httpx.post('http://127.0.0.1:3000'+endpoint,json=body,timeout=90);r.raise_for_status()
+    r=httpx.post('http://127.0.0.1:3000'+endpoint,json=body,headers={'Authorization':'Bearer '+token},timeout=90,trust_env=False)
+    if r.status_code in (401,403):raise DeliveryRejected('Le service WhatsApp a refusé l’authentification. Aucun envoi effectué.')
+    if r.status_code==503:raise DeliveryRejected('Le service WhatsApp est déconnecté. Aucun envoi effectué.')
+    if r.status_code in (400,404,413,415):raise DeliveryRejected('Le service WhatsApp a rejeté le fichier ou la requête. Aucun envoi effectué.')
+    r.raise_for_status()
     receipt=r.json()
     if receipt.get('success') is not True:raise RuntimeError('WhatsApp delivery failed')
     import whatsapp_handoff
@@ -277,12 +304,18 @@ def send(args,native):
         previous=c.execute('SELECT * FROM account_deliveries WHERE owner=? AND key=?',(u['id'],key)).fetchone()
         if previous:
             if previous['fingerprint']!=fingerprint:raise ValueError('Cet identifiant correspond à un autre envoi. Utilise un nouvel identifiant.')
+            if previous['state']=='failed':return {'success':False,'state':'failed','error':'L’envoi précédent a été rejeté avant sa prise en charge. Aucun envoi confirmé. Réessaie après correction du service.'}
             return {'success':previous['state']=='sent','state':previous['state'],'instruction':'Déjà envoyé, ne pas renvoyer.' if previous['state']=='sent' else 'État incertain : ne pas renvoyer automatiquement. Demander à l’utilisateur de vérifier la réception.'}
         if c.execute('SELECT count(*) FROM account_deliveries WHERE owner=? AND created>?',(u['id'],time.time()-3600)).fetchone()[0]>=20:raise ValueError('Limite de 20 envois par heure atteinte.')
+        import regression_delivery_guard
+        regression_delivery_guard.claim(c,u,channel,target,f,args)
         c.execute('INSERT INTO account_deliveries VALUES (?,?,?,?,?,?)',(u['id'],u['session'],key,fingerprint,'pending',time.time()))
     try:
         if channel=='email':send_email(target,subject,text,f)
         else:send_whatsapp(target,text,f)
+    except DeliveryRejected as error:
+        with db() as c:c.execute("UPDATE account_deliveries SET state='failed' WHERE owner=? AND key=?",(u['id'],key))
+        return {'success':False,'state':'failed','error':str(error),'instruction':'Rejet avant prise en charge. Aucun envoi effectué ; ne relance pas automatiquement et ne propose pas un autre canal sans demande.'}
     except ValueError:
         with db() as c:c.execute('DELETE FROM account_deliveries WHERE owner=? AND key=?',(u['id'],key))
         raise
@@ -311,7 +344,10 @@ def site_slug(u,c):
 
 def site(args,native):
     u=identity(native);action=args.get('action','list')
-    if action not in ('list','read','publish'):raise ValueError('Action inconnue.')
+    if action not in ('list','read','publish','check'):raise ValueError('Action inconnue.')
+    if action=='check':
+        import site_runtime
+        return site_runtime.request(native,args.get('path','index.html'),args.get('click'))
     with db() as c:
         c.execute('BEGIN IMMEDIATE');slug=site_slug(u,c)
     root=SITES/slug;url='https://khassoum.toure.pro/sites/'+slug+'/'
@@ -328,15 +364,20 @@ def site(args,native):
     if not isinstance(files,list) or not 1<=len(files)<=50:raise ValueError('Fournis 1 à 50 fichiers.')
     prepared={}
     for item in files:
+        if not isinstance(item,dict):raise ValueError('Chaque fichier doit être un objet avec path et content ou file_id.')
         key=site_path(item.get('path',''))
         if key in prepared:raise ValueError('Chemin dupliqué.')
         if Path(key).suffix.lower()=='.zip' and not item.get('file_id'):
             raise ValueError('Pour publier un ZIP réel, exporte le fichier avec kchat_workspace action=export puis fournis son attachment_id dans file_id. Ne fournis ni base64 ni lien externe.')
         if item.get('file_id'):
+            if 'content' in item:raise ValueError('Choisis content ou file_id pour chaque fichier, jamais les deux.')
             f=file_for(u,item['file_id']);raw=f['path'].read_bytes()
-            if Path(key).suffix.lower() in ('.html','.js','.css','.svg','.json'):raise ValueError('Fournis le contenu texte explicitement pour ce format.')
-        else:raw=str(item.get('content','')).encode()
+        else:
+            if not isinstance(item.get('content'),str):raise ValueError('Fournis content ou le file_id du fichier exporté.')
+            raw=item['content'].encode()
         if len(raw)>200_000_000:raise ValueError('Fichier de site trop volumineux (200 Mo maximum).')
+        import site_validation
+        site_validation.validate(key,raw)
         if Path(key).suffix.lower()=='.zip' and not zipfile.is_zipfile(io.BytesIO(raw)):
             raise ValueError('Le fichier choisi n’est pas une archive ZIP valide. Aucun fichier publié.')
         prepared[key]=raw
@@ -355,9 +396,16 @@ def site(args,native):
             try:temporary.write_bytes(raw);temporary.chmod(0o644);os.replace(temporary,target)
             finally:temporary.unlink(missing_ok=True)
             c.execute('INSERT OR REPLACE INTO site_files VALUES (?,?,?)',(u['id'],key,len(raw)))
-    return {'success':True,'url':url,'published':list(prepared),
+    import site_runtime
+    pages=[key for key,raw in prepared.items() if Path(key).suffix.lower()=='.html' and b'<script' in raw.lower()]
+    checks={key:site_runtime.request(native,key) if index<3 else {'available':False,'runtime_ok':None,'error':'Contrôle automatique limité à trois pages ; utilise action=check pour celle-ci.'}
+            for index,key in enumerate(pages)}
+    runtime_failed=any(result.get('runtime_ok') is False for result in checks.values())
+    return {'success':not runtime_failed,'url':url,'published':list(prepared),
+            'validation':{'functional_tested':False,'pages':checks},
             'files':[{'path':key,'url':url+key,'size':len(raw)} for key,raw in prepared.items()],
-            'instruction':'Ces fichiers sont publics. Donne les URL exactes de files pour télécharger directement les ZIP et autres fichiers depuis ce serveur. Aucun hébergeur tiers, Docker ni page base64 nécessaire. Les autres fichiers du site sont conservés.'}
+            'instruction':('Les fichiers sont publiés mais le navigateur a détecté une erreur JavaScript au démarrage : corrige les page_errors avant d’annoncer un succès. ' if runtime_failed else 'Ces fichiers sont publics. ')+
+                'Le contrôle de démarrage utilise la politique réelle du site. Le stockage localStorage/sessionStorage peut être interdit : ces accès doivent rester facultatifs et protégés par try/catch, sans arrêter l’initialisation. Utilise action=check avec path exact et click=["#identifiant-du-bouton"] pour essayer les boutons même si kchat_browser ne peut pas joindre l’URL publique. Ce contrôle ne prouve pas toute la logique de l’application ; vérifie les comportements demandés avant de les annoncer comme testés. Donne les URL exactes de files. Les autres fichiers du site sont conservés.'}
 
 def call(handler,args,session_id):
     try:return json.dumps(handler(args,session_id),ensure_ascii=False)

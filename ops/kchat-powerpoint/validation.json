@@ -1,0 +1,100 @@
+{
+  "date": "2026-11-21",
+  "powerpoint": {
+    "original_chat_seconds": 869.7,
+    "latest_observed_chat_seconds": 233.602,
+    "same_named_repaired_deck_duplicate_fixed_after_this_run": true,
+    "corrected_operator_deck_slides": 8,
+    "corrected_deck_sha256": "d8cc2c6b9e74648a840d13513810a2f1c60f3ae9dd1c9e6ad110d859d5b5006a",
+    "all_8_slides_visually_reviewed": true,
+    "real_template_roundtrip": "PASS",
+    "two_column_fill": "PASS",
+    "final_attachment_route_contract": "PASS"
+  },
+  "focused_vision": {
+    "status": "PASS",
+    "gateway_python": "3.14.9",
+    "results": [
+      {
+        "fixture": "corrected-3.png",
+        "seconds": 4.67,
+        "answer": {
+          "layout_ok": true,
+          "issues": []
+        }
+      },
+      {
+        "fixture": "bad-layout.png",
+        "seconds": 1.292,
+        "answer": {
+          "layout_ok": false,
+          "issues": [
+            "Text is clipped at the bottom."
+          ]
+        }
+      }
+    ]
+  },
+  "video_sequence": {
+    "first_segment_seconds": 92.411,
+    "first_extension_seconds": 221.594,
+    "warm_extension_seconds": 37.064,
+    "checks": {
+      "demo-14s.mp4": {
+        "seconds": 14,
+        "frames": 336,
+        "audio_duration": 14.016,
+        "sample_rate": "48000",
+        "seams": [
+          {
+            "at_seconds": 7,
+            "frame_rmse_0_255": 12.58,
+            "adjacent_frame_rmse_median": 5.694,
+            "audio_rms_before": 0.005569,
+            "audio_rms_after": 0.005804,
+            "audio_level_change_db": 0.36
+          }
+        ],
+        "clipped_sample_fraction": 0.0,
+        "checks": "duration, frames, dimensions, AV timestamps and non-silent audio; no claim of perfect perceptual or phoneme continuity"
+      },
+      "demo-21s.mp4": {
+        "seconds": 21,
+        "frames": 504,
+        "audio_duration": 21.013,
+        "sample_rate": "48000",
+        "seams": [
+          {
+            "at_seconds": 7,
+            "frame_rmse_0_255": 12.853,
+            "adjacent_frame_rmse_median": 5.738,
+            "audio_rms_before": 0.005569,
+            "audio_rms_after": 0.005804,
+            "audio_level_change_db": 0.36
+          },
+          {
+            "at_seconds": 14,
+            "frame_rmse_0_255": 11.212,
+            "adjacent_frame_rmse_median": 4.658,
+            "audio_rms_before": 0.00535,
+            "audio_rms_after": 0.006385,
+            "audio_level_change_db": 1.54
+          }
+        ],
+        "clipped_sample_fraction": 0.0,
+        "checks": "duration, frames, dimensions, AV timestamps and non-silent audio; no claim of perfect perceptual or phoneme continuity"
+      }
+    },
+    "integration": "experimental Studio endpoint; no automatic KChat N-segment tool"
+  },
+  "full_regression": {
+    "run_id": "20261121-180938-f89150d83a",
+    "version": "f89150d83af162739f272985a4ba192489c59ff2a06cceea8006d42b0580c764",
+    "status": "FAIL",
+    "error": "Spoken dialogue differs from the requested line: I love AMD! It's better than Minvidia!",
+    "external_attempted": false,
+    "cleanup_complete": true,
+    "investigation": "Unprompted independent CPU base/small ASR both hear Minvidia. No fuzzy-word acceptance or green status was substituted."
+  },
+  "services_restored": true
+}

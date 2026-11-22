@@ -1,7 +1,7 @@
 """Read the native session's usage anchor without changing Hermes state."""
 import json
 from pathlib import Path
-import yaml
+import hermes_yaml as yaml
 
 def context_limit(home,model=None):
     try:
@@ -16,24 +16,33 @@ def context_limit(home,model=None):
     except Exception:return None
 
 def native_usage(home,native):
-    from hermes_state import SessionDB
+    from persistence_assembly import open_persistence_reader
+    from persistence.conversation.messages import ConversationRequest
     from agent.usage_anchor import anchored_context_tokens
     path=Path(home)/'state.db'
     if not path.exists():return {}
-    db=SessionDB(path,read_only=True)
-    try:
-        session=db.get_session(native)
+    with open_persistence_reader(path) as db:
+        session=db.sessions.get(native)
         if not session:return {}
-        anchor=db.get_session_model_config_value(native,'_usage_anchor',None)
-        messages=db.get_messages_as_conversation(native)
-        used=anchored_context_tokens(messages,anchor,charge_stale_thinking=False)
+        anchor=db.sessions.get_model_config_value(native,'_usage_anchor',None)
+        messages=[message.as_openai_message() for message in db.messages.read_conversation(native,ConversationRequest())]
+        used=None
+        # A resumed gateway anchor may already include its bookkeeping row in
+        # the hashed prefix. Preserve that proof; exclude only unpriced metadata.
+        count=anchor.get('base_count') if isinstance(anchor,dict) else None
+        for projection in (messages,[m for m in messages if m.get('role') not in ('system','session_meta')]):
+            if type(count) is int and count>0:
+                projection=projection[:count]+[m for m in projection[count:] if m.get('role') not in ('system','session_meta')]
+            used=anchored_context_tokens(projection,anchor,charge_stale_thinking=False)
+            if used is not None:
+                messages=projection
+                break
         estimated=False
         if used is not None:
             delta=messages[int(anchor['base_count']):]
             if delta and delta[0].get('role')=='assistant':delta=delta[1:]
             estimated=bool(delta)
-        return {'context_used':used,'context_estimated':estimated,'model':session.get('model')}
-    finally:db.close()
+        return {'context_used':used,'context_estimated':estimated,'model':session.model}
 
 def snapshot(home,native=None,model=None):
     result={'context_used':None,'context_limit':None,'context_estimated':False}

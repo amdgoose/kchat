@@ -25,7 +25,9 @@ def init():
 
 
 def active(c, owner):
-    if not c.execute('SELECT 1 FROM users WHERE id=?',(owner,)).fetchone() or c.execute('SELECT 1 FROM admin_deletions WHERE owner=?',(owner,)).fetchone():
+    if (not c.execute('SELECT 1 FROM users WHERE id=?',(owner,)).fetchone()
+        or c.execute('SELECT 1 FROM admin_deletions WHERE owner=?',(owner,)).fetchone()
+        or c.execute('SELECT 1 FROM kchat_disabled_accounts WHERE owner=?',(owner,)).fetchone()):
         raise ValueError('Compte indisponible.')
 
 
@@ -135,7 +137,7 @@ def remembered_reply_language(owner):
     return None
 
 
-def reply_language_context(owner, fallback_language, *, current_text='', project_text=''):
+def resolve_reply_language(owner, fallback_language, *, current_text='', project_text='', previous_texts=()):
     language = None
     blocked = set()
     for text in (current_text, project_text):
@@ -151,10 +153,21 @@ def reply_language_context(owner, fallback_language, *, current_text='', project
         remembered = remembered_reply_language(owner)
         if remembered not in blocked:
             language = remembered
+    if not language:
+        import reply_language_detection
+        for text in (current_text,*previous_texts):
+            detected=reply_language_detection.detect(text)
+            if detected and detected not in blocked:
+                language=detected;break
     language = language or fallback_language
     normalized = normalized_preference(language)
     canonical = next((name for name, aliases in REPLY_LANGUAGES.items()
                       if normalized in aliases), language)
+    return canonical
+
+
+def reply_language_context(owner, fallback_language, *, current_text='', project_text='', previous_texts=(),selected_language=None):
+    language=canonical=selected_language or resolve_reply_language(owner,fallback_language,current_text=current_text,project_text=project_text,previous_texts=previous_texts)
     english_names = {'français':'French', 'espagnol':'Spanish', 'anglais':'English', 'allemand':'German',
         'italien':'Italian', 'portugais':'Portuguese', 'néerlandais':'Dutch', 'arabe':'Arabic',
         'chinois':'Chinese', 'japonais':'Japanese', 'coréen':'Korean', 'russe':'Russian',
@@ -168,9 +181,10 @@ def reply_language_context(owner, fallback_language, *, current_text='', project
     }
     return ('\nLANGUE SÉLECTIONNÉE POUR CETTE RÉPONSE UNIQUEMENT : '+language+'.\n'
             'RESPONSE LANGUAGE FOR THIS TURN: '+target+'. '
-            'KChat has resolved the current explicit request, project instructions, saved language preference '
-            'and interface setting in that order. Use this selected language for EVERY sentence. '
-            'Do not switch languages to match the wording of the question, previous messages, or French service '
+            'KChat has resolved the current explicit request, project instructions, saved language preference, '
+            'the language of the raw current human message, recent human messages for ambiguous short replies, '
+            'and finally the interface setting in that order. Use this selected language for EVERY sentence. '
+            'Do not switch languages to follow previous assistant messages or French service '
             'instructions about tone. Do not mix languages in the greeting, explanation or closing question. '
             'A one-turn language exception from an earlier message has expired. An explicit language or '
             'translation request in the CURRENT user message takes precedence; preserve requested translations, '
@@ -274,7 +288,7 @@ def dispatch_once(owner=None):
     """Claim durably, then send once. Crash/ambiguous errors never auto-replay."""
     with account.db() as c:
         c.execute('BEGIN IMMEDIATE')
-        r=c.execute("SELECT r.* FROM personal_reminders r JOIN users u ON u.id=r.owner WHERE r.state='pending' AND r.due<=? AND (? IS NULL OR r.owner=?) AND NOT EXISTS (SELECT 1 FROM admin_deletions d WHERE d.owner=r.owner) ORDER BY r.due LIMIT 1",(time.time(),owner,owner)).fetchone()
+        r=c.execute("SELECT r.* FROM personal_reminders r JOIN users u ON u.id=r.owner WHERE r.state='pending' AND r.due<=? AND (? IS NULL OR r.owner=?) AND NOT EXISTS (SELECT 1 FROM admin_deletions d WHERE d.owner=r.owner) AND NOT EXISTS (SELECT 1 FROM kchat_disabled_accounts x WHERE x.owner=r.owner) ORDER BY r.due LIMIT 1",(time.time(),owner,owner)).fetchone()
         if not r:return False
         r=dict(r);c.execute("UPDATE personal_reminders SET state='delivering' WHERE id=?",(r['id'],))
     # A per-account lock lets deletion wait for an in-flight delivery without freezing other accounts' database writes.

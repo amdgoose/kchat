@@ -4,8 +4,15 @@ import importlib
 sys.path.insert(0,'/home/arnaud/HERMES/tools/kchat')
 import account_tools as account
 importlib.reload(account)
+import request_understanding
+importlib.reload(request_understanding)
+import turn_policy
+importlib.reload(turn_policy)
+import account_admin as administration
+importlib.reload(administration)
 import image_backend
 importlib.reload(image_backend)
+import image_editing
 import current_time
 import personal_tools as personal
 import sandbox_tools as sandbox
@@ -23,12 +30,17 @@ def media_handler(handler):
     def run(args,session_id=None,**kwargs):
         try:
             user=account.identity(session_id)
+            if handler.__name__=='generate_video':
+                import video_requests
+                with account.db() as db:turn=db.execute("SELECT content FROM messages WHERE session=? AND role='user' ORDER BY id DESC LIMIT 1",(user['session'],)).fetchone()
+                duration=video_requests.resolve(turn[0] if turn else '',args.get('duration_seconds'))
+                if duration>7:return json.dumps(sandbox.video_sequence({'action':'start',**args,'duration_seconds':duration},session_id),ensure_ascii=False)
+            image_task=image_editing.task(user,args) if handler.__name__=='generate_image' else None
             professional=args.get('portrait_style')=='professional'
             if handler.__name__=='generate_image' and (args.get('edit_previous') is True or args.get('use_identity') is True or args.get('reference_file') or professional):
                 # A visitor's identity reference must come from this account, never Khassoum's avatar.
-                key=args.get('reference_file') or ('latest_uploaded_image' if args.get('use_identity') or professional else 'latest_image')
                 try:
-                    reference=account.file_for(user,key)
+                    reference=image_task['reference']
                     if not reference['mime'].startswith('image/'):raise ValueError('Not an image')
                     remember_reference(session_id,reference['path'])
                 except ValueError:
@@ -50,13 +62,17 @@ def media_handler(handler):
                     remember_reference(session_id,reference['path'])
                 except ValueError:
                     return json.dumps({'success':False,'error':'Aucune image disponible dans cette conversation. Demande de joindre la photo à animer. Pour une nouvelle vidéo sans image, indique explicitement use_previous_image=false.'})
-            result=json.loads(handler(args,session_id=session_id,**kwargs))
+            result=(image_editing.generate_local(handler,args,session_id,image_task) if image_task and image_task['local']
+                    else json.loads(handler(args,session_id=session_id,**kwargs)))
             if result.get('success') is False or result.get('error'):
                 if result.get('error_code')=='video_mode_required':return json.dumps({'success':False,'error':'Indique use_previous_image=true pour animer la photo, ou false pour une nouvelle vidéo sans référence.'})
                 return json.dumps({'success':False,'error':'La génération a échoué. Réessaie ou demande une image de référence si nécessaire.'})
             attachment=account.generated(session_id,result['file_path'])
+            checks=image_editing.record(user,attachment,result,image_task) if image_task else {}
             return json.dumps({'success':True,'attachment_id':attachment['id'],'mime':attachment['mime'],
-                'instruction':'Ce fichier est joint automatiquement dans KChat. Seulement si un envoi email/WhatsApp est demandé pour la tâche courante, appelle kchat_send_to_me avec ce attachment_id comme file et le canal demandé. Sinon le livrable reste ici. Pour une vidéo utilise latest_video. Ne montre aucun chemin local et ne recopie aucun ancien tag MEDIA.'})
+                **checks,'instruction':('Fichier réellement joint. reference_file indique l’original employé. outside_region_unchanged=true garantit la conservation des pixels hors zone. Ne confirme une inscription que si text_check.matched=true ; si status=uncertain ou unavailable, garde l’image et signale uniquement une lecture incertaine : ne régénère pas pour cette seule raison. Une correction automatique ne se justifie que si retry_recommended=true ; une seule nouvelle tentative au maximum, depuis le même original. Ne compte pas les lettres de mémoire. Aucun envoi externe sans demande. Ne montre aucun chemin local ni ancien tag MEDIA.' if image_task else 'Vidéo réellement jointe. Aucun envoi externe sans demande. Ne montre aucun chemin local ni ancien tag MEDIA.')})
+        except ValueError as error:
+            return json.dumps({'success':False,'error':str(error)[:600]})
         except Exception:
             return json.dumps({'success':False,'error':'Le média n’a pas pu être enregistré. Ne prétends pas avoir créé ou envoyé le fichier.'})
     return run
@@ -74,6 +90,7 @@ def register(ctx):
             return account.call(lambda payload,native:sandbox.hermes({'action':'call','name':_name,'args':payload},native),args,session_id)
         ctx.register_tool(name=exposed_name,toolset='kchat_hermes',schema=native_schema,handler=native_run,override=True)
     account.init()
+    administration.init()
     personal.init()
     class MediaContext:
         def register_tool(self,**kw):
@@ -83,11 +100,19 @@ def register(ctx):
             if kw['name']=='kchat_generate_image':
                 parameters=kw['schema']['parameters']
                 parameters['properties']['reference_file']={'type':'string','description':'Photo privée de cette conversation : identifiant du fichier, latest_uploaded_image pour la photo originale fournie par l’utilisateur (portrait, ressemblance, nouvelle tentative), ou latest_image pour modifier le dernier résultat généré. Ne substitue jamais le portrait de Khassoum à celui de l’utilisateur.'}
+                parameters['properties']['reference_file']['description']+=' first_image désigne la première image de cette conversation ; first_generated_image la première génération. Une nouvelle image jointe choisie par l’utilisateur reste prioritaire.'
+                parameters['properties']['expected_text']={'type':'string','minLength':1,'maxLength':64,'description':'Inscription exacte demandée, présente dans les messages humains, par exemple DELL. Le contrôle OCR indique si elle est confirmée. Ne décris pas un compte de lettres inventé.'}
+                parameters['properties']['edit_region']={'type':'array','items':{'type':'integer','minimum':0},'minItems':4,'maxItems':4,'description':'Retouche locale : [gauche,haut,droite,bas] en pixels de l’original, après inspection. Les pixels hors zone sont conservés. Pour corriger une inscription, la zone peut être isolée automatiquement par OCR.'}
                 parameters['properties']['use_identity']['description']='Préserver la personne de la photo originale de cette conversation. Utilise la dernière photo jointe au compte ; jamais le visage de Khassoum. Une photo jointe est obligatoire.'
                 parameters['properties']['prompt']['description']='Pour une retouche, décris uniquement les modifications explicitement demandées (tenue, fond, lumière, cadrage). Ne réinvente pas le visage, la carnation, l’âge ou les cheveux à partir d’une description de vision. Pour un portrait professionnel, conserve la personne de la photo originale et utilise reference_file=latest_uploaded_image.'
                 parameters['properties']['portrait_style']={'type':'string','enum':['professional'],'description':'Obligatoire pour une photo professionnelle LinkedIn, CV ou profil à partir d’une photo personnelle. Le serveur prépare la retouche sans description inventée du visage ; prompt n’est pas utilisé dans ce mode.'}
                 parameters['properties']['portrait_clothing']={'type':'string','enum':['navy_blazer','dark_suit','business_casual'],'description':'Tenue du portrait professionnel ; navy_blazer par défaut.'}
                 parameters['properties']['portrait_background']={'type':'string','enum':['light_gray','blue_gray','office'],'description':'Fond du portrait professionnel ; light_gray par défaut.'}
+            if kw['name']=='kchat_generate_video':
+                kw['schema']['parameters']['properties']['duration_seconds']={'type':'integer','enum':list(range(7,141,7)),'description':'Requested duration. For multiples of seven from 14 to 140 seconds the server generates continuous HD segments with video and audio context and FilmCraft montage, then attaches the final video in this conversation.'}
+                kw['schema']['parameters']['properties']['dialogue_text']={'type':'string','maxLength':12000,'description':'For speaking videos of 14 to 140 seconds: the entire verbatim spoken script, preserving accents. Never omit words or split the script at joins.'}
+                kw['schema']['parameters']['properties']['dialogue_language']={'type':'string','description':'Spoken language code, e.g. fr or en. Preserve the requested language.'}
+                kw['schema']['description']+=' For 14 to 140 seconds prefer kchat_video_sequence. For long speaking videos provide dialogue_text and dialogue_language. Keep the existing KChat HD format and reference-image framing.'
             ctx.register_tool(**kw)
     image_backend.register(MediaContext())
     def add(name,handler,description,props,required):
@@ -98,6 +123,7 @@ def register(ctx):
         ctx.register_tool(name=name,toolset='kchat_account',handler=run,schema={'name':name,'description':description,'parameters':{'type':'object','properties':props,'required':required,'additionalProperties':False}})
         if name=='khassoum_send':
             ctx.register_tool(name='kchat_send_message',toolset='kchat_account',handler=run,schema={'name':'kchat_send_message','description':description,'parameters':{'type':'object','properties':props,'required':required,'additionalProperties':False}})
+    add('kchat_video_sequence',sandbox.video_sequence,'Generate one continuous LTX video of 14 to 140 seconds, in multiples of seven, with the existing KChat HD format (1280x768, 24 fps) and the original reference-image crop. Each seven-second extension is conditioned on motion AND audio, then FilmCraft assembles the final video with audio crossfades. start queues a durable job: finish the turn; progress and the final file appear in this conversation automatically. Do not generate separate clips or promise completion before the file exists. status reads progress; resume reuses finished segments; cancel stops this job only. No external send. For speaking videos supply the complete verbatim script in dialogue_text and its language in dialogue_language. Preserve every accent and word. Optional segment_prompts describe visual progression.',{'action':{'type':'string','enum':['start','status','resume','cancel']},'job':{'type':'string'},'duration_seconds':{'type':'integer','enum':list(range(14,141,7))},'prompt':{'type':'string','maxLength':8000},'use_previous_image':{'type':'boolean'},'dialogue_text':{'type':'string','maxLength':12000,'description':'Complete verbatim spoken script, preserving accents. Required for speaking videos unless the user already supplied a verbatim quoted script, which the server extracts directly. Do not split at video joins.'},'dialogue_language':{'type':'string','description':'Spoken language code, e.g. fr or en; preserve user language.'},'segment_prompts':{'type':'array','maxItems':20,'items':{'type':'string','maxLength':8000}}},['action'])
     add('kchat_rea',sandbox.rea,rea_mode.TOOL_DESCRIPTION,rea_mode.TOOL_PROPERTIES,['action'])
     add('kchat_native_project',sandbox.native_project,'Créer et corriger des applications Windows natives C++, Rust, C#/WPF/WinForms et WezTerm sur le worker Windows du serveur. OBLIGATOIRE pour reconstruire une application Windows en REA ; analyser puis conserver les observations et exigences dans request. Pour une nouvelle application à compiler : create(profile,title,request) SANS files ; la génération des sources, les tests, le build et l’ouverture sont pris en charge en arrière-plan. Termine alors le tour avec le statut réel, sans gros appel de sources ni update parallèle. Sources complètes déjà disponibles acceptées dans files ; une demande sources seulement garde un brouillon. Aucun code web/Electron. Préserver requirements.human_request et application_name : kcalc doit garder son titre et produire kcalc.exe. list/status/files relisent sources et diagnostics. update(expected_revision,files) corrige le MEME projet. Chaque nouveau cycle est limité à cinq tentatives automatiques, génération comprise, et deux heures ; ne pas demander /native resume entre les essais. Les anciennes limites déjà enregistrées sont conservées. Le worker exige compilation, tests et vraie fenêtre native ; les calculatrices C# ont neuf vérifications de boutons indépendantes. ZIP ajouté dans Bibliothèque / Applications Windows et joint au chat ; liens officiels https://kchat.toure.pro/api/native-projects/PROJECT/builds/BUILD/download.',{
         'action':{'type':'string','enum':['create','list','status','files','update','build','resume','cancel']},
@@ -110,7 +136,7 @@ def register(ctx):
     add('kchat_application',sandbox.application,'Ancien générateur Canvas de compatibilité. Pour TOUTE création ou reconstruction Windows native en REA, utiliser kchat_native_project avec cpp-cmake, rust-cargo ou csharp-dotnet et les vraies sources/tests ; cet ancien outil renvoie vers le parcours persistant et ne doit pas être utilisé pour contourner les contrôles du worker Windows.',{'request':{'type':'string','description':'Ancienne demande de compatibilité. Pour une application Windows, choisir kchat_native_project.'}},[])
     add('kchat_memory',personal.memory,'Mémoire durable privée du compte, partagée uniquement entre ses propres conversations. Sauvegarder les faits utiles et préférences, jamais les secrets. Les souvenirs sont rappelés automatiquement à chaque tour. Aucun accès à la mémoire administrateur ni aux autres comptes.',{
         'action':{'type':'string','enum':['recall','save','forget']},'name':{'type':'string'},'text':{'type':'string'}},['action'])
-    add('kchat_document',sandbox.document,'Documents crée et joint les PDF, Word (.docx) et Excel (.xlsx) uniquement demandés pour la tâche courante. Ne pas appeler pour une simple question, du code, une application, un tableau ou un comparatif sans fichier demandé : répondre dans le chat. Une ancienne demande PDF n’autorise pas une nouvelle création. Choisis format=pdf/docx/xlsx ; un appel par format. Pour Word et Excel, le serveur utilise des gabarits sans code à inventer et relit le texte et les cellules du fichier enregistré. Le contrôle visuel de chaque page s’applique au PDF. À utiliser pour tous les PDF demandés : rapports, lettres, tableaux et comparatifs. Il conserve le contenu fourni, utilise des gabarits testés et vérifie le texte, les marges, les chevauchements et le rendu de CHAQUE page avant d’enregistrer un seul fichier. Fournis le contenu COMPLET en Markdown simple, tous les tableaux, notes et sources utiles ; aucun code ni balise HTML. Pour reprendre un texte déjà fourni dans le chat, content peut être omis. source_file permet de relire un PDF privé du compte. Deux essais maximum, cinq minutes maximum ; ne contourne pas un échec avec kchat_execute. Le fichier retourné est joint automatiquement : aucun export supplémentaire. Aucun envoi externe n’est effectué par Documents. Pour un envoi explicitement demandé, utilise ensuite EXACTEMENT l’attachment_id retourné avec file_type=pdf. Réutilise le même request_id pour récupérer un même travail sans créer de doublon.',{
+    add('kchat_document',sandbox.document,'Documents crée et joint les PDF, Word (.docx) et Excel (.xlsx) uniquement demandés pour la tâche courante. Ne pas appeler pour une simple question, du code, une application, un tableau ou un comparatif sans fichier demandé : répondre dans le chat. Une ancienne demande PDF n’autorise pas une nouvelle création. Choisis format=pdf/docx/xlsx ; un appel par format. Pour Word et Excel, le serveur utilise des gabarits sans code à inventer et relit le texte et les cellules du fichier enregistré. Le contrôle visuel de chaque page s’applique au PDF. À utiliser pour tous les PDF demandés : rapports, lettres, tableaux, comparatifs et code source. Il conserve le contenu fourni, utilise des gabarits testés et vérifie le texte, les marges, les chevauchements et le rendu de CHAQUE page avant d’enregistrer un seul fichier. Fournis le contenu COMPLET en Markdown simple, tous les tableaux, notes et sources utiles ; Le code source demandé dans le PDF doit être inclus entre clôtures Markdown (```python, ```javascript, etc.) : il reste du texte, jamais exécuté. Aucun script de mise en page ni balise HTML hors bloc de code. Pour reprendre un texte déjà fourni dans le chat, content peut être omis. source_file permet de relire un PDF privé du compte. Deux essais maximum, cinq minutes maximum ; ne contourne pas un échec avec kchat_execute. Le fichier retourné est joint automatiquement : aucun export supplémentaire. Aucun envoi externe n’est effectué par Documents. Pour un envoi explicitement demandé, utilise ensuite EXACTEMENT l’attachment_id retourné avec file_type=pdf. Réutilise le même request_id pour récupérer un même travail sans créer de doublon.',{
         'format':{'type':'string','enum':['pdf','docx','xlsx'],'description':'pdf par défaut ; docx pour Word, xlsx pour Excel. Un appel par format.'},
         'title':{'type':'string','maxLength':160},'content':{'type':'string','maxLength':60000,'description':'Texte complet à conserver, en texte ou Markdown simple. Les données chiffrées et cellules de tableau ne seront pas réécrites.'},
         'source_file':{'type':'string','description':'Identifiant d’un PDF appartenant au compte, seulement pour une reprise de PDF existant.'},
@@ -134,6 +160,14 @@ def register(ctx):
         'language':{'type':'string','enum':['python','javascript','shell']},'code':{'type':'string'},'timeout':{'type':'integer','minimum':1,'maximum':90}},['language','code'])
     add('kchat_host',sandbox.host,'Lire le vrai serveur, hors sandbox, uniquement pour le compte administrateur explicitement autorisé par le serveur. Pour rocm-smi et les GPU AMD, utiliser cet outil, pas kchat_execute. Diagnostics : rocm-smi (résumé GPU), rocm-smi-detail (VRAM, charge, température, puissance en JSON), pip-list (paquets du venv Hermes), pip-show (args = nom du paquet), system-info (OS/CPU/RAM), processes (top RAM), disk-info (disques). Omettre args sauf pip-show. Paramètres fixes en lecture seule ; aucun shell ni écriture. Les autres comptes et sous-agents sont refusés.',{
         'command':{'type':'string','enum':['rocm-smi','rocm-smi-detail','pip-list','pip-show','system-info','processes','disk-info']},'args':{'type':'string'}},['command'])
+    add('kchat_admin_accounts',administration.manage,'Administrer les comptes KChat, uniquement depuis le compte administrateur autorisé par son identifiant serveur immuable. summary compte les utilisateurs actifs, désactivés et inscriptions en attente ; list filtre et liste sans exposer mot de passe ni jeton ; validate valide une inscription en attente et envoie une confirmation ; disable révoque immédiatement les connexions et bloque chat, outils, rappels et tâches ; enable réactive ; reset_password envoie un lien à usage unique valable 10 minutes. Pour toute mutation, recopier exactement email dans confirmation. Ne jamais désactiver ou réinitialiser sans demande explicite de l’administrateur.',{
+        'action':{'type':'string','enum':['summary','list','validate','disable','enable','reset_password']},
+        'email':{'type':'string','description':'Adresse exacte du compte ciblé pour une mutation.'},
+        'confirmation':{'type':'string','description':'Même adresse exacte que email, obligatoire pour confirmer une mutation.'},
+        'reason':{'type':'string','maxLength':500},
+        'query':{'type':'string','maxLength':120},
+        'status':{'type':'string','enum':['all','active','disabled','pending']},
+        'limit':{'type':'integer','minimum':1,'maximum':100}},['action'])
     add('kchat_todo',personal.todos,'Gérer la liste de tâches privée de ce compte. Pour recevoir une notification future, utiliser kchat_reminder.',{
         'action':{'type':'string','enum':['list','add','done','delete']},'text':{'type':'string'},'id':{'type':'string'}},['action'])
     add('kchat_skills',account_skills.read,'Lister les guides pratiques Hermes publics (sans name), ou consulter un guide de création de documents, programmation, design, rédaction et recherche. Aucun guide privé du compte administrateur. Adapter au bac à sable KChat.',{
@@ -142,10 +176,10 @@ def register(ctx):
         'action':{'type':'string','enum':['search','catalog','describe','call']},'query':{'type':'string','description':'Pour search, texte de recherche au premier niveau ; ne pas placer query dans args.'},'offset':{'type':'integer','minimum':0},'limit':{'type':'integer','minimum':1,'maximum':50},'names':{'type':'array','items':{'type':'string'}},'name':{'type':'string'},'args':{'type':'object','additionalProperties':True}},['action'])
     async def vision(args,session_id=None,**kw):
         try:
-            from tools.vision_tools import _handle_vision_analyze
+            from focused_vision import analyze
             user=account.identity(session_id);f=account.file_for(user,args.get('file','latest_image'))
             if not f['mime'].startswith('image/'):raise ValueError('Choisis une image du compte.')
-            return await _handle_vision_analyze({'image_url':str(f['path']),'question':str(args.get('question','Décris cette image.'))},task_id=session_id)
+            return await analyze(f['path'],str(args.get('question','Décris cette image.')),task_id=session_id)
         except ValueError as e:return json.dumps({'error':str(e)})
         except Exception:return json.dumps({'error':'Analyse d’image indisponible.'})
     ctx.register_tool(name='kchat_vision',toolset='kchat_account',handler=vision,is_async=True,schema={
@@ -167,5 +201,5 @@ def register(ctx):
         'subject':{'type':'string','description':'Objet de l’email.'},'file':{'type':'string','description':'attachment_id réellement exporté, identifiant de fichier du compte, latest_pdf pour un PDF, latest_image ou latest_video. latest_file seulement si le format est indifférent. Ne substitue jamais une image à un PDF. Omettre pour texte seul.'},
         'file_type':{'type':'string','enum':['pdf','image','video'],'description':'Format explicitement demandé de la pièce jointe ; pdf obligatoire pour un PDF. Un fichier incompatible est refusé.'},
         'request_id':{'type':'string','description':'Identifiant unique de cet envoi, 8 à 80 caractères alphanumériques ou tirets. Réutiliser pour une relance technique du même envoi.'}},['channel','request_id'])
-    add('khassoum_site',account.site,'Créer ou modifier le site PUBLIC du compte : pages HTML/CSS/JavaScript, médias, PDF et archives ZIP téléchargeables directement. Pour publier un binaire Linux ou Windows, exporter son ZIP avec kchat_workspace action=export, puis publish files=[{path:"calc/calc-linux-x86_64.zip",file_id:attachment_id}]. Le serveur copie le vrai ZIP : donner ensuite files[].url. Pas de service tiers ni HTML base64. Utiliser publish avec les fichiers complets, dont index.html pour la page d’accueil. Les fichiers non fournis sont conservés. Utiliser list/read avant de modifier un site existant. Publication à https://khassoum.toure.pro/sites/nom_prenom/ (URL exacte renvoyée par l’outil). Ne publier que le contenu demandé, jamais les documents privés du compte sans demande.',{
-        'action':{'type':'string','enum':['list','read','publish']},'path':{'type':'string'},'files':{'type':'array','items':{'type':'object','properties':{'path':{'type':'string'},'content':{'type':'string'},'file_id':{'type':'string','description':'attachment_id d’un vrai fichier du compte (ZIP, PDF, média) à publier. Obligatoire pour un ZIP. Seulement si publication explicitement demandée.'}},'required':['path'],'additionalProperties':False}}},['action'])
+    add('khassoum_site',account.site,'Créer ou modifier le site PUBLIC du compte : pages HTML/CSS/JavaScript, médias, PDF et archives ZIP téléchargeables directement. Pour publier un binaire Linux ou Windows, exporter son ZIP avec kchat_workspace action=export, puis publish files=[{path:"calc/calc-linux-x86_64.zip",file_id:attachment_id}]. Le serveur copie le vrai ZIP : donner ensuite files[].url. Pas de service tiers ni HTML base64. Pour HTML/CSS/JavaScript déjà écrits dans /workspace, exporter chaque fichier avec kchat_workspace action=export puis publier files=[{path:chemin_public,file_id:attachment_id}]. Le serveur vérifie la syntaxe JavaScript puis le démarrage des pages interactives sous la vraie politique du site. action=check(path,click=[sélecteur]) donne les erreurs JavaScript et essaie les boutons, même si kchat_browser ne joint pas cette URL. Le site est isolé : localStorage et sessionStorage peuvent lever SecurityError ; protège ces accès facultatifs par try/catch. Corrige les page_errors avant d’annoncer un succès. Un démarrage sans erreur ne prouve pas toute la logique du jeu. Ne recopie pas les sources complètes dans un nouvel appel si un vrai fichier exporté existe. Pour une nouvelle page courte, content reste accepté. Les fichiers non fournis sont conservés. Utiliser list/read avant de modifier un site existant. Publication à https://khassoum.toure.pro/sites/nom_prenom/ (URL exacte renvoyée par l’outil). Ne publier que le contenu demandé, jamais les documents privés du compte sans demande.',{
+        'action':{'type':'string','enum':['list','read','publish','check']},'path':{'type':'string'},'click':{'type':'array','maxItems':4,'items':{'type':'string','maxLength':120},'description':'Sélecteurs CSS des boutons à essayer avec action=check, par exemple #goBtn.'},'files':{'type':'array','items':{'type':'object','properties':{'path':{'type':'string'},'content':{'type':'string'},'file_id':{'type':'string','description':'attachment_id d’un vrai fichier du compte à publier, y compris HTML/CSS/JS exportés depuis /workspace. Obligatoire pour un ZIP. Seulement si publication explicitement demandée.'}},'required':['path'],'additionalProperties':False}}},['action'])

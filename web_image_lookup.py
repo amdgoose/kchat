@@ -83,15 +83,19 @@ def lookup(native):
 
 
 def record_turn(path,native,user_text,reply):
-    from hermes_state import SessionDB
-    db=SessionDB(db_path=path)
-    try:db.append_messages_batch(native,[{'role':'user','content':user_text},{'role':'assistant','content':reply}])
-    finally:
-        if hasattr(db,'close'):db.close()
+    from pathlib import Path
+    from persistence_assembly import open_persistence, profile_scope
+    from persistence.conversation.messages import NewMessage
+    with open_persistence(profile_scope(home=Path(path).parent)) as store:
+        store.messages.append_batch(native,[
+            NewMessage(role='user',content=user_text),
+            NewMessage(role='assistant',content=reply),
+        ])
 
 
 def matches_subject(data,topic,kind):
-    import json,httpx,yaml
+    import json,httpx
+    import hermes_yaml as yaml
     from pathlib import Path
     from dotenv import dotenv_values
     config=Path('/home/arnaud/HERMES/.hermes-web/config.yaml')

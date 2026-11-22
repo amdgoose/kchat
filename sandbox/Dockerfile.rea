@@ -1,0 +1,10 @@
+FROM kchat-private-tools:application-pipeline-v8
+USER root
+ENV HTTP_PROXY= HTTPS_PROXY= npm_config_proxy= npm_config_https_proxy= npm_config_prefix=/opt/rea
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-21-jdk-headless procps && rm -rf /var/lib/apt/lists/*
+COPY node /usr/local/bin/node
+RUN node --version && npm install --ignore-scripts --prefix /opt/rea rea-agents@6.5.0 && /opt/rea/node_modules/.bin/rea --version
+RUN curl --fail --location --retry 3 --output /tmp/ghidra.zip https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.4_build/ghidra_12.1.4_PUBLIC_20260921.zip && echo 'ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  /tmp/ghidra.zip' | sha256sum -c - && unzip -q /tmp/ghidra.zip -d /opt && rm /tmp/ghidra.zip
+ENV GHIDRA_INSTALL_DIR=/opt/ghidra_12.1.4_PUBLIC JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 REA_ANALYSIS_PROVIDER=ghidra REA_GHIDRA_STARTUP_TIMEOUT_MS=240000 REA_MCP_MAX_RESPONSE_BYTES=10485760
+ENV HTTP_PROXY=http://127.0.0.1:8080 HTTPS_PROXY=http://127.0.0.1:8080 npm_config_proxy=http://127.0.0.1:8080 npm_config_https_proxy=http://127.0.0.1:8080 npm_config_prefix=/workspace/.tools
+RUN ln -s /opt/rea/node_modules/rea-agents/scripts/rea.mjs /usr/local/bin/rea

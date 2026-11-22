@@ -77,8 +77,7 @@ class HandoffTests(unittest.TestCase):
     def test_other_users_groups_unresolved_ids_and_owner_messages(self):
         self.delivery()
         with patch.object(account,'send_email') as send:
-            unknown_sender='1202'+str(secrets.randbelow(10_000_000)).zfill(7)+'@s.whatsapp.net'
-            for extra in [{'senderId':unknown_sender},{'isGroup':True},{'fromOwner':True}]:
+            for extra in [{'senderId':'12025550142@s.whatsapp.net'},{'isGroup':True},{'fromOwner':True}]:
                 self.assertIsNone(h.route({**self.event('out-1'),**extra}))
             self.assertEqual(h.route({**self.event('out-1'),'senderId':'123456789@lid'}),h.CLARIFY)
             send.assert_not_called()

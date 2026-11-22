@@ -1,0 +1,299 @@
+[
+  {
+    "app": "photocraft",
+    "version": "v0.23.1",
+    "release_url": "https://github.com/storytold/photocraft/releases/tag/v0.23.1",
+    "assets": [
+      {
+        "name": "photocraft-0.23.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/photocraft/releases/download/v0.23.1/photocraft-0.23.1-linux-x86_64.tar.gz",
+        "bytes": 139481224,
+        "digest": "sha256:4383aef67a07cc370ad250a6ed60015205d3e6c463faf3ff4b0f67b8178ccfc8"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/photocraft/releases/download/v0.23.1/SHA256SUMS.txt",
+        "bytes": 5341,
+        "digest": "sha256:622c58e89cff28c32946d6acdba1a2a22e009c86813a8e094ef0391fe4b72b88"
+      }
+    ]
+  },
+  {
+    "app": "vectorcraft",
+    "version": "v0.24.1",
+    "release_url": "https://github.com/storytold/vectorcraft/releases/tag/v0.24.1",
+    "assets": [
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/vectorcraft/releases/download/v0.24.1/SHA256SUMS.txt",
+        "bytes": 5170,
+        "digest": "sha256:2aff20ef0bd7290cd8f07d6e1e958de59de913afd55a747f6bfdbe874dbbd394"
+      },
+      {
+        "name": "vectorcraft-0.24.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/vectorcraft/releases/download/v0.24.1/vectorcraft-0.24.1-linux-x86_64.tar.gz",
+        "bytes": 157661878,
+        "digest": "sha256:a090514252fde145495ac6fc65d6ff1311d698998e57ba434d5d0896c3d1fbfa"
+      }
+    ]
+  },
+  {
+    "app": "filmcraft",
+    "version": "v0.20.1",
+    "release_url": "https://github.com/storytold/filmcraft/releases/tag/v0.20.1",
+    "assets": [
+      {
+        "name": "filmcraft-0.20.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/filmcraft/releases/download/v0.20.1/filmcraft-0.20.1-linux-x86_64.tar.gz",
+        "bytes": 112162847,
+        "digest": "sha256:3e4fea3cb8d473e68f189a0a8792ba46160fab507adab3ab8920073fd41f24fa"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/filmcraft/releases/download/v0.20.1/SHA256SUMS.txt",
+        "bytes": 5076,
+        "digest": "sha256:bd183d255069cd6c6f229e17d9ce683f103533a7249e6b8b3de9b8eb2c2800fb"
+      }
+    ]
+  },
+  {
+    "app": "lightcraft",
+    "version": "v0.21.1",
+    "release_url": "https://github.com/storytold/lightcraft/releases/tag/v0.21.1",
+    "assets": [
+      {
+        "name": "lightcraft-0.21.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/lightcraft/releases/download/v0.21.1/lightcraft-0.21.1-linux-x86_64.tar.gz",
+        "bytes": 122565778,
+        "digest": "sha256:b123de16915809a79e64ba4ee3aee9e1cded6ef23b737c06f81cdc7e2f286d62"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/lightcraft/releases/download/v0.21.1/SHA256SUMS.txt",
+        "bytes": 5123,
+        "digest": "sha256:ae822d2f689bd1ec616895f62e32852446a4149828e858a7d35f5a4fdbd63c41"
+      }
+    ]
+  },
+  {
+    "app": "pdfcraft",
+    "version": "v0.21.1",
+    "release_url": "https://github.com/storytold/pdfcraft/releases/tag/v0.21.1",
+    "assets": [
+      {
+        "name": "pdfcraft-0.21.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/pdfcraft/releases/download/v0.21.1/pdfcraft-0.21.1-linux-x86_64.tar.gz",
+        "bytes": 121246319,
+        "digest": "sha256:c2919e9044effde318e66807ad2a21bbb74a9555b3c0b99f9ad0c40cf61ce25e"
+      },
+      {
+        "name": "pdfcraft-cli-0.21.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/pdfcraft/releases/download/v0.21.1/pdfcraft-cli-0.21.1-linux-x86_64.tar.gz",
+        "bytes": 45892085,
+        "digest": "sha256:a97b2e789d214360424f19814bc66f3eaf6d04ef5e42e472b46f7b9ddceea5c8"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/pdfcraft/releases/download/v0.21.1/SHA256SUMS.txt",
+        "bytes": 5463,
+        "digest": "sha256:1d698e33bdb3b1443979e984e7a3728b0d09b11790427fcc291cb2305edca5ea"
+      }
+    ]
+  },
+  {
+    "app": "effectcraft",
+    "version": "v0.24.1",
+    "release_url": "https://github.com/storytold/effectcraft/releases/tag/v0.24.1",
+    "assets": [
+      {
+        "name": "effectcraft-0.24.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/effectcraft/releases/download/v0.24.1/effectcraft-0.24.1-linux-x86_64.tar.gz",
+        "bytes": 81826579,
+        "digest": "sha256:5ce0393690144227fa9186e82308ad638a6ef6d9f976c996e6d03b5b51b65a7b"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/effectcraft/releases/download/v0.24.1/SHA256SUMS.txt",
+        "bytes": 5170,
+        "digest": "sha256:d732696ce893151f74447ea690fb0f01827b8fd72def9bdd7864f312f845541b"
+      }
+    ]
+  },
+  {
+    "app": "anicraft",
+    "version": "v0.2.1",
+    "release_url": "https://github.com/storytold/anicraft/releases/tag/v0.2.1",
+    "assets": [
+      {
+        "name": "anicraft-0.2.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/anicraft/releases/download/v0.2.1/anicraft-0.2.1-linux-x86_64.tar.gz",
+        "bytes": 19705850,
+        "digest": "sha256:a3a8795bd6aea4b4bc5ca0f26c226a072330d38fe93f4edf5526360ebf7156fd"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/anicraft/releases/download/v0.2.1/SHA256SUMS.txt",
+        "bytes": 5105,
+        "digest": "sha256:3090858a6b9aafe25fca71f83b6e15e2e59fbc1bd05a88535ab713630161f28d"
+      }
+    ]
+  },
+  {
+    "app": "designcraft",
+    "version": "v0.20.1",
+    "release_url": "https://github.com/storytold/designcraft/releases/tag/v0.20.1",
+    "assets": [
+      {
+        "name": "designcraft-0.20.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/designcraft/releases/download/v0.20.1/designcraft-0.20.1-linux-x86_64.tar.gz",
+        "bytes": 125121650,
+        "digest": "sha256:e91630d4cdf578ccb1e2f39f88e24e8520f1482d51ae4714657ee471e2237f44"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/designcraft/releases/download/v0.20.1/SHA256SUMS.txt",
+        "bytes": 5170,
+        "digest": "sha256:e99174326d2e492311d8d784936f7fe6847f6cb609d00421e93c29c3a667558b"
+      }
+    ]
+  },
+  {
+    "app": "figcraft",
+    "version": "v0.18.1",
+    "release_url": "https://github.com/storytold/figcraft/releases/tag/v0.18.1",
+    "assets": [
+      {
+        "name": "figcraft-0.18.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/figcraft/releases/download/v0.18.1/figcraft-0.18.1-linux-x86_64.tar.gz",
+        "bytes": 102146855,
+        "digest": "sha256:8276d2ac55c6f77f7af3a411a9b00415d3feb0b59607a54523311340e653fc19"
+      },
+      {
+        "name": "figcraft-server-0.18.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/figcraft/releases/download/v0.18.1/figcraft-server-0.18.1-linux-x86_64.tar.gz",
+        "bytes": 4555600,
+        "digest": "sha256:215b61e5b1dd5b4b4d193509b7be54010e3b929dd19b9a3a85fb1357539cdcd8"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/figcraft/releases/download/v0.18.1/SHA256SUMS.txt",
+        "bytes": 5475,
+        "digest": "sha256:75d33f6252e6c61916223cf4ef07c4f9f5a3293a1804749590f74b74a734edb8"
+      }
+    ]
+  },
+  {
+    "app": "texturecraft",
+    "version": "v0.6.1",
+    "release_url": "https://github.com/storytold/texturecraft/releases/tag/v0.6.1",
+    "assets": [
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/texturecraft/releases/download/v0.6.1/SHA256SUMS.txt",
+        "bytes": 5170,
+        "digest": "sha256:8a6e1d2ff1b90c8a0c3369a4be1373ceba06c4a8a53b42cbfad6a7a28a4a06ec"
+      },
+      {
+        "name": "texturecraft-0.6.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/texturecraft/releases/download/v0.6.1/texturecraft-0.6.1-linux-x86_64.tar.gz",
+        "bytes": 43027525,
+        "digest": "sha256:e17d14a1ebb9f611da461708c29888750f982fdd7f0cd11e1690ec4a84068600"
+      }
+    ]
+  },
+  {
+    "app": "materialcraft",
+    "version": "v0.4.1",
+    "release_url": "https://github.com/storytold/materialcraft/releases/tag/v0.4.1",
+    "assets": [
+      {
+        "name": "materialcraft-0.4.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/materialcraft/releases/download/v0.4.1/materialcraft-0.4.1-linux-x86_64.tar.gz",
+        "bytes": 22058769,
+        "digest": "sha256:43115f8d3e2fee8f9f29bc07b03c984c2e8f6d04e0e1959439d73ec5cdf6830e"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/materialcraft/releases/download/v0.4.1/SHA256SUMS.txt",
+        "bytes": 5217,
+        "digest": "sha256:a74af31b59a367e918acc45ae4e2a73aa8bda3a623d1545e9c70bb605aafa951"
+      }
+    ]
+  },
+  {
+    "app": "soundcraft",
+    "version": "v0.20.1",
+    "release_url": "https://github.com/storytold/soundcraft/releases/tag/v0.20.1",
+    "assets": [
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/soundcraft/releases/download/v0.20.1/SHA256SUMS.txt",
+        "bytes": 5123,
+        "digest": "sha256:a8e85fa2275e71afc730bd3b5db63839b768b7eaa129015093987e728e245256"
+      },
+      {
+        "name": "soundcraft-0.20.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/soundcraft/releases/download/v0.20.1/soundcraft-0.20.1-linux-x86_64.tar.gz",
+        "bytes": 21894484,
+        "digest": "sha256:caefcf85c4f1138717d592d31ce5be07f2fca616ec36d63fac6760cdefbe28a9"
+      }
+    ]
+  },
+  {
+    "app": "cadcraft",
+    "version": "v0.20.1",
+    "release_url": "https://github.com/storytold/cadcraft/releases/tag/v0.20.1",
+    "assets": [
+      {
+        "name": "cadcraft-0.20.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/cadcraft/releases/download/v0.20.1/cadcraft-0.20.1-linux-x86_64.tar.gz",
+        "bytes": 75349379,
+        "digest": "sha256:57b6f1b41b4f3c542a82f103202ed1a779440e5ff8d25c08ef66abda1a8cb1b9"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/cadcraft/releases/download/v0.20.1/SHA256SUMS.txt",
+        "bytes": 5029,
+        "digest": "sha256:526032421e7183f37dce680f0566bf77c1c77476b834d4ef9a748676b639cb09"
+      }
+    ]
+  },
+  {
+    "app": "gridcraft",
+    "version": "v0.19.1",
+    "release_url": "https://github.com/storytold/gridcraft/releases/tag/v0.19.1",
+    "assets": [
+      {
+        "name": "gridcraft-0.19.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/gridcraft/releases/download/v0.19.1/gridcraft-0.19.1-linux-x86_64.tar.gz",
+        "bytes": 53007583,
+        "digest": "sha256:8d97bba2d5bb00fd69ed55064852c1fd914de40d5ecd55ca01c8df81b828946d"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/gridcraft/releases/download/v0.19.1/SHA256SUMS.txt",
+        "bytes": 5076,
+        "digest": "sha256:c932e2d2df29a2b182e90b373ef25dd70436ffe22d0b39ebb432fc3fbb565ff6"
+      }
+    ]
+  },
+  {
+    "app": "craft-anything",
+    "version": "v0.6.1",
+    "release_url": "https://github.com/storytold/craft-anything/releases/tag/v0.6.1",
+    "assets": [
+      {
+        "name": "craft-anything-0.6.1-linux-x86_64.tar.gz",
+        "url": "https://github.com/storytold/craft-anything/releases/download/v0.6.1/craft-anything-0.6.1-linux-x86_64.tar.gz",
+        "bytes": 70371364,
+        "digest": "sha256:83ec0730c9117f399122b315c63ed4c3a8d31ac55bddd74cb8b33cd2f76ef704"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "url": "https://github.com/storytold/craft-anything/releases/download/v0.6.1/SHA256SUMS.txt",
+        "bytes": 5264,
+        "digest": "sha256:f833b4b89a9f05e59060796cde8db5a7bb5b95bbcad50f1d0e9cbde0e1531cc9"
+      }
+    ]
+  }
+]

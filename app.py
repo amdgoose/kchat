@@ -21,7 +21,7 @@ from email.message import EmailMessage
 from urllib.parse import quote
 
 import httpx
-import yaml
+import hermes_yaml as yaml
 from dotenv import dotenv_values
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -35,6 +35,7 @@ import local_ocr
 import context_usage
 import account_tools
 import server_access
+import account_admin
 import chat_stream
 import admin_accounts
 import current_time
@@ -47,6 +48,8 @@ import native_windows_chat
 import native_windows_api
 import native_delivery
 import product_suite
+import powerpoint_templates
+import video_sequences
 import turn_queue
 import library_search
 
@@ -108,6 +111,7 @@ with db() as c:
     ''')
 DB.chmod(0o600)
 account_tools.init()
+account_admin.init()
 personal_tools.init()
 application_agent.init()
 
@@ -140,7 +144,9 @@ def ip(request):
 
 def user(request):
     with db() as c:
-        row = c.execute('SELECT u.* FROM users u JOIN logins l ON l.owner=u.id WHERE l.token=? AND l.expires>?',
+        row = c.execute('''SELECT u.* FROM users u JOIN logins l ON l.owner=u.id
+                        WHERE l.token=? AND l.expires>?
+                        AND NOT EXISTS(SELECT 1 FROM kchat_disabled_accounts d WHERE d.owner=u.id)''',
                         (digest(request.cookies.get(COOKIE, '')), time.time())).fetchone()
     if not row:
         raise HTTPException(401, 'Connecte-toi pour continuer.')
@@ -319,7 +325,8 @@ def login(payload: Credentials, request: Request):
     address = clean_email(payload.email)
     rate('login-email:' + digest(address), 15, 900)
     with db() as c:
-        row = c.execute('SELECT * FROM users WHERE email=?', (address,)).fetchone()
+        row = c.execute('''SELECT * FROM users u WHERE email=?
+                         AND NOT EXISTS(SELECT 1 FROM kchat_disabled_accounts d WHERE d.owner=u.id)''', (address,)).fetchone()
     valid = password_ok(payload.password, row['password'] if row else DUMMY)
     if not row or not valid:
         raise HTTPException(401, 'Email ou mot de passe incorrect, ou compte non activé.')
@@ -348,7 +355,8 @@ def forgot(payload: Email, request: Request):
     rate('mail:' + digest(address), 3, 600)
     token = secrets.token_urlsafe(32)
     with db() as c:
-        row = c.execute('SELECT id FROM users WHERE email=?', (address,)).fetchone()
+        row = c.execute('''SELECT id FROM users u WHERE email=?
+                         AND NOT EXISTS(SELECT 1 FROM kchat_disabled_accounts d WHERE d.owner=u.id)''', (address,)).fetchone()
         if row:
             c.execute('DELETE FROM resets WHERE owner=? OR expires<?', (row['id'], time.time()))
             c.execute('INSERT INTO resets VALUES (?,?,?)', (digest(token), row['id'], time.time()+600))
@@ -361,7 +369,9 @@ def reset(payload: Reset, request: Request):
     rate('reset:' + ip(request), 30, 600)
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
-        row = c.execute('SELECT * FROM resets WHERE token=? AND expires>?', (digest(payload.token), time.time())).fetchone()
+        row = c.execute('''SELECT r.* FROM resets r WHERE r.token=? AND r.expires>?
+                         AND NOT EXISTS(SELECT 1 FROM kchat_disabled_accounts d WHERE d.owner=r.owner)''',
+                        (digest(payload.token), time.time())).fetchone()
         if not row:
             raise HTTPException(400, 'Lien expiré ou déjà utilisé.')
         c.execute('UPDATE users SET password=? WHERE id=?', (password_hash(payload.password), row['owner']))
@@ -451,6 +461,7 @@ def read_session(sid: str, request: Request):
         selected = c.execute('SELECT selection FROM session_documents WHERE session=?',(sid,)).fetchone()
     session_stats={**json.loads(s['stats']),**context_usage.snapshot(HOME,s['native'])}
     return {'id': sid, 'title': s['title'], 'stats': session_stats, 'busy': sid in running or background_busy(sid),
+            'video_sequence':video_sequences.public(video_sequences.latest(u['id'],sid)) if video_sequences.latest(u['id'],sid) else None,
             'documents': json.loads(selected[0]) if selected else [],
             'messages': product_suite.enrich_messages(sys.modules[__name__], [{**dict(r), 'files': json.loads(r['files']), 'sources': json.loads(r['sources'])} for r in rows])}
 
@@ -492,6 +503,7 @@ async def delete_session(sid:str,request:Request):
         except Exception:
             raise HTTPException(503,'Suppression indisponible. Réessaie dans un instant.')
         admin_accounts.remove_native_artifacts(sys.modules[__name__],natives,worker_runs)
+        await asyncio.to_thread(video_sequences.delete_session,u['id'],sid)
         paths=[]
         with db() as c:
             c.execute('BEGIN IMMEDIATE')
@@ -751,7 +763,8 @@ def output_content(content, owner):
     content = re.sub(r'!\[.*?\]\(\s*\)', '', content)
     return public_final_text(content), attachments
 
-def background_busy(sid):
+def background_busy(sid,include_video=True):
+    if include_video and video_sequences.busy(sid):return True
     with db() as c:
         if c.execute("SELECT 1 FROM application_jobs WHERE session=? AND state IN ('running','cancel_requested')",(sid,)).fetchone():return True
         return bool(c.execute("SELECT 1 FROM agent_runs WHERE parent_session=? AND kind!='native_repair' AND (state IN ('starting','running','cancel_requested','stopping') OR delivery='delivering')",(sid,)).fetchone() or c.execute("SELECT 1 FROM document_jobs WHERE session=? AND state IN ('running','cancel_requested')",(sid,)).fetchone())
@@ -789,7 +802,7 @@ async def chat(sid: str, payload: Chat, request: Request):
         features.descendants(connection, selected_documents, u['id'])
     if not payload.text.strip() and not payload.files:
         raise HTTPException(422, 'Écris un message ou ajoute un fichier.')
-    if sid in running or background_busy(sid) or any(v['owner'] == u['id'] for v in running.values()):
+    if sid in running or background_busy(sid,include_video=False) or any(v['owner'] == u['id'] for v in running.values()):
         raise HTTPException(409, 'Une réponse est déjà en cours pour ton compte.')
     rate('chat:' + u['id'], 60, 3600)
     q = turn_queue.TurnEvents(sys.modules[__name__], sid)
@@ -820,6 +833,21 @@ async def chat(sid: str, payload: Chat, request: Request):
             import turn_policy
             turn_policy.update_preference(u['id'],payload.text)
             text += turn_policy.turn_context({**dict(u),'session':sid})
+            powerpoint_context=powerpoint_templates.context(sys.modules[__name__],u['id'],sid,payload.text)
+            text+=powerpoint_context
+            import site_workflow
+            site_context=site_workflow.context(u['id'],sid,payload.text)
+            text+=site_context
+            import image_request_context
+            language=features.prefs(u['id'])['language']
+            with db() as c:
+                previous_language_texts=[row[0] for row in c.execute("SELECT m.content FROM messages m JOIN sessions s ON s.id=m.session WHERE s.owner=? AND m.session=? AND m.role='user' AND m.id<? ORDER BY m.id DESC LIMIT 8",(u['id'],sid,turn_id))]
+            portrait_context=image_request_context.context(payload.text,previous_texts=previous_language_texts)
+            reply_language=personal_tools.resolve_reply_language(u['id'],features.LANGUAGES[language],current_text=payload.text,project_text=project_text,previous_texts=previous_language_texts)
+            text+=video_sequences.context(u['id'],sid,payload.text)
+            language_context=personal_tools.reply_language_context(u['id'],features.LANGUAGES[language],selected_language=reply_language)
+            import reply_language_guard
+            language_stream=reply_language_guard.Stream(reply_language)
             import conversation_scope
             with db() as c:
                 first_user_turn = c.execute("SELECT count(*) FROM messages WHERE session=? AND role='user'",(sid,)).fetchone()[0] == 1
@@ -837,6 +865,7 @@ async def chat(sid: str, payload: Chat, request: Request):
                     artifacts=[]
                 if artifacts:
                     final+='\n\nDisponible dans **Bibliothèque → Applications Windows** et dans la pièce jointe ci-dessous.'
+                final=await reply_language_guard.enforce(final,reply_language)
                 stats={'seconds':round(time.monotonic()-start,1),'workflow':'persistent_native_windows','total_tokens':0}
                 save_message(sid,'assistant',final,artifacts);saved=True;completed=True
                 with db() as c:c.execute('UPDATE sessions SET stats=? WHERE id=?',(json.dumps(stats),sid))
@@ -847,6 +876,7 @@ async def chat(sid: str, payload: Chat, request: Request):
                 final=await rea_update_client.execute(s['native'],update_action,update_progress)
                 import web_image_lookup
                 await asyncio.to_thread(web_image_lookup.record_turn,HOME/'state.db',s['native'],payload.text,final)
+                final=await reply_language_guard.enforce(final,reply_language)
                 stats={'seconds':round(time.monotonic()-start,1),'workflow':'rea_update','total_tokens':0}
                 save_message(sid,'assistant',final,[]);saved=True;completed=True
                 with db() as c:c.execute('UPDATE sessions SET stats=? WHERE id=?',(json.dumps(stats),sid))
@@ -858,14 +888,36 @@ async def chat(sid: str, payload: Chat, request: Request):
                 text += inline_code.context()
             model = model_config()
             body = {'message': text or 'Analyse les pièces jointes.',
-                    'system_message': personal_tools.context(u['id'])+account_tools.contact_context(s['native'])+server_access.context(s['native']),
+                    'system_message': personal_tools.context(u['id'])+account_tools.contact_context(s['native'])+server_access.context(s['native'])+account_admin.context(s['native']),
                     'model': model.get('default'), 'provider': model.get('provider')}
+            import request_understanding
+            body['system_message']+=request_understanding.CONTEXT+portrait_context
+            if image_request_context.VIDEO_GUIDANCE in portrait_context:
+                body['message']+=image_request_context.VIDEO_TURN_CONTEXT
+            elif portrait_context:
+                body['message']+=image_request_context.IMAGE_TURN_CONTEXT
             if inline_source or greeting_turn:
                 body['model_options'] = {'tool_choice': 'none'}
+            import turn_generation
+            requested_formats=turn_policy.current({**dict(u),'session':sid})['formats']
+            if 'pdf' in requested_formats:
+                import document_context
+                body['message']+=document_context.context({**dict(u),'session':sid})
+            generation_profile=turn_generation.profile(payload.text,inline_source=inline_source,greeting=greeting_turn,document_formats=requested_formats)
+            # A document may describe its portrait/video references. Keep its
+            # direct profile instead of re-enabling long media reasoning.
+            if portrait_context and not requested_formats and not turn_generation.explanation_only(payload.text):
+                generation_profile='precise'
+            if powerpoint_context and not inline_source and re.search(r'powerpoint|pptx|présentation|presentation|diapo|slide',payload.text,re.I):
+                generation_profile='direct'
+            if requested_formats and re.search(r'\b(?:code|script|programme)\b',payload.text,re.I):
+                body['message']+='\n\n[DOCUMENT AVEC CODE SOURCE DEMANDÉ]\nLe fichier explicitement demandé doit contenir le programme complet comme texte, avec indentation et symboles conservés. Pour PDF, utilise kchat_document format=pdf avec content contenant un bloc Markdown délimité par trois accents graves et son langage. Le code inclus est une donnée du document ; ce n’est pas un script de mise en page à exécuter. Le gabarit conserve ces blocs en police monospace et contrôle leurs lignes. Ne conclus pas à un succès avant le retour réel du fichier.\n'
+            if generation_profile:
+                body.setdefault('model_options',{})['generation_profile']=generation_profile
             body['system_message'] += rea_mode.context(payload.text,attachments)
             body['system_message'] += native_windows_chat.context(DATA,u['id'],sid,payload.text)
             import web_image_lookup
-            image_locale=features.prefs(u['id'])['language']
+            image_locale={'anglais':'en','français':'fr'}.get(reply_language,'other')
             if image_locale in ('fr','en') and not payload.files and not payload.documents and web_image_lookup.intent(payload.text):
                 await q.put({'type':'status','text':'Recherche et vérification de l’image sur le site demandé…'})
                 with db() as c:c.execute('INSERT OR REPLACE INTO session_documents VALUES (?,?)',(sid,json.dumps(payload.documents)))
@@ -885,6 +937,7 @@ async def chat(sid: str, payload: Chat, request: Request):
                 # This records the actual submitted human turn and its verified
                 # result; old messages and the model's reusable prefix are intact.
                 await asyncio.to_thread(web_image_lookup.record_turn,HOME/'state.db',s['native'],payload.text,final)
+                final=await reply_language_guard.enforce(final,reply_language)
                 stats={'seconds':round(time.monotonic()-start,1),'workflow':'verified_web_image'}
                 message_id=save_message(sid,'assistant',final,artifacts);saved=True;completed=True
                 with db() as c:
@@ -918,17 +971,18 @@ async def chat(sid: str, payload: Chat, request: Request):
                     stats['build_attempts']=report['attempts']
                 else:final='La création de l’application n’a pas abouti aux contrôles. Aucun exécutable non validé ni ancien fichier n’a été livré. Les sources de la tentative sont conservées dans ton espace privé.'
                 final=public_final_text(final)
+                final=await reply_language_guard.enforce(final,reply_language)
                 import web_image_lookup
                 await asyncio.to_thread(web_image_lookup.record_turn,HOME/'state.db',s['native'],payload.text,final)
                 message_id=save_message(sid,'assistant',final,artifacts);saved=True;completed=True
                 with db() as c:c.execute('UPDATE sessions SET stats=? WHERE id=?',(json.dumps(stats),sid))
                 await q.put({'type':'complete','text':final,'files':artifacts,'stats':stats,'sources':[]})
                 return
-            language=features.prefs(u['id'])['language']
-            language_context = personal_tools.reply_language_context(
-                u['id'], features.LANGUAGES[language], current_text=payload.text, project_text=project_text)
             body['system_message'] += language_context
             body['message'] += '\n\n[LANGUE DU TOUR COURANT FOURNIE PAR KCHAT]\n' + language_context
+            # Replay trims the message boundaries; send the same bytes so usage
+            # anchors remain valid when the transcript is read again.
+            body['message'] = body['message'].rstrip()
             with db() as c:
                 c.execute('INSERT OR REPLACE INTO session_documents VALUES (?,?)',(sid,json.dumps(payload.documents)))
             if has_new_image:
@@ -941,20 +995,43 @@ async def chat(sid: str, payload: Chat, request: Request):
                     'N’annonce une modification qu’après la réussite effective de l’outil.'
                 )
             generation_handoff=False
+            site_handoff=False
+            document_handoff=False
+            video_handoff=False
+            completed_document_files=[]
+            site_tool_steps=0
             async with httpx.AsyncClient(timeout=httpx.Timeout(1800, connect=15)) as client:
                 async for event,data in chat_stream.stream(client,UPSTREAM,s['native'],headers(sid),body):
                     if data.get('run_id'):running[sid]['native_run']=data['run_id']
                     if event == 'assistant.delta':
                         delta = data.get('delta', '')
                         final += delta
-                        visible = public_stream.feed(delta)
+                        visible = language_stream.feed(public_stream.feed(delta))
                         if visible:
                             await q.put({'type': 'delta', 'text': visible})
                     elif event == 'assistant.completed':
                         final = data.get('content', final)
-                        stats['model'] = (data.get('runtime') or {}).get('model', model.get('default'))
+                        stats['model'] = (data.get('runtime') or {}).get('model') or model.get('default')
                     elif event in ('tool.started','tool.completed','tool.failed'):
+                        language_stream.reset()
                         await q.put(chat_stream.tool_status(event, data))
+                        if event=='tool.completed':
+                            video_ack=await asyncio.to_thread(video_sequences.handoff,u['id'],sid,turn_id)
+                            if video_ack:
+                                final=video_ack;video_handoff=True;completed=True
+                                stats.update(workflow='video_sequence',model=model.get('default'))
+                                break
+                            import document_completion
+                            document_result=await asyncio.to_thread(document_completion.ready,u['id'],sid,turn_id,requested_formats,turn_policy.current({**dict(u),'session':sid})['delivery_channels'],data,reply_language)
+                            if document_result:
+                                final=document_result['text'];completed_document_files=document_result['files']
+                                stats.update(workflow='validated_document',document_pages=document_result['pages'],model=model.get('default'))
+                                document_handoff=True;completed=True;break
+                        if event=='tool.completed' and site_context:
+                            site_tool_steps+=1
+                            failure=await asyncio.to_thread(site_workflow.exhausted,u['id'],sid,artifact_start,site_tool_steps)
+                            if failure:
+                                final=site_workflow.failure(failure,limited=True);site_handoff=True;completed=True;break
                         if event=='tool.completed' and await asyncio.to_thread(native_windows_chat.generation_handoff,DATA,u['id'],sid,turn_id):
                             generation_handoff=True;completed=True
                             break
@@ -970,7 +1047,7 @@ async def chat(sid: str, payload: Chat, request: Request):
                                 c.execute('UPDATE sessions SET native=? WHERE id=?', (native, sid))
                     elif event in ('error', 'run.failed', 'run.cancelled'):
                         raise RuntimeError('Upstream run did not complete')
-                if generation_handoff and running[sid].get('native_run'):
+                if (generation_handoff or site_handoff or document_handoff or video_handoff) and running[sid].get('native_run'):
                     try:
                         await client.post(UPSTREAM+'/v1/runs/'+quote(running[sid]['native_run'],safe='')+'/stop',headers=headers(sid),json={},timeout=15)
                     except Exception:log.warning('Foreground native draft handed off; upstream stop acknowledgement unavailable')
@@ -980,13 +1057,22 @@ async def chat(sid: str, payload: Chat, request: Request):
             if native_final is not None:
                 final=native_final
                 stats['workflow']='persistent_native_windows'
+            if site_context and not site_handoff:
+                final=await asyncio.to_thread(site_workflow.reconcile,u['id'],sid,artifact_start,final)
             final, artifacts = output_content(final, u['id'])
+            import image_editing
+            final=image_editing.reconcile(u['id'],sid,artifact_start,final)
             final = web_sources.append_sources(final,HOME,[s['native'],effective_native],artifact_start)
-            artifacts.extend(account_tools.artifacts(sid, artifact_start))
+            artifacts.extend(video_sequences.foreground_artifacts(u['id'],sid,account_tools.artifacts(sid, artifact_start)))
+            known_document_files={f['id'] for f in artifacts}
+            artifacts.extend(f for f in completed_document_files if f['id'] not in known_document_files)
             native_files=await asyncio.to_thread(native_delivery.chat_files,DATA,u['id'],sid,turn_id)
             known_files={f['id'] for f in artifacts}
             artifacts.extend(f for f in native_files if f['id'] not in known_files)
+            artifacts=powerpoint_templates.final_artifacts(artifacts,payload.text)
             bind_image_reference(effective_native, u['id'], artifacts)
+            final=await reply_language_guard.enforce(final,reply_language)
+            stats['reply_language']=reply_language
             stats['seconds'] = round(time.monotonic() - start, 1)
             stats.update(await asyncio.to_thread(context_usage.snapshot,HOME,effective_native,stats.get('model')))
             message_id = save_message(sid, 'assistant', final, artifacts)
@@ -1035,6 +1121,7 @@ async def chat(sid: str, payload: Chat, request: Request):
 def stop(sid: str, request: Request):
     u = user(request)
     owned_session(sid, u['id'])
+    video_sequences.cancel_session(sid)
     from native_windows import Store
     storage=Store(DATA)
     for project in storage.list(u['id']):
@@ -1053,6 +1140,8 @@ def health():
 features.register(sys.modules[__name__])
 library_search.init(sys.modules[__name__])
 product_suite.register(sys.modules[__name__])
+powerpoint_templates.register(sys.modules[__name__])
+video_sequences.register(sys.modules[__name__])
 admin_accounts.register(sys.modules[__name__])
 native_windows_api.register(sys.modules[__name__])
 app.mount('/static', StaticFiles(directory=BASE / 'static'), name='static')

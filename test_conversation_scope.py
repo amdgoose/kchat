@@ -45,6 +45,9 @@ class ChatScopeTests(unittest.TestCase):
         self.assertEqual(captured[0]['model_options']['tool_choice'],'none')
         self.assertNotIn('Crée une calculatrice',captured[0]['message'])
         self.assertIn('previous_project',captured[0]['system_message'])
-        self.assertNotIn('model_options',captured[1])
+        self.assertEqual(captured[1]['model_options']['generation_profile'],'precise')
+        self.assertNotIn('tool_choice',captured[1]['model_options'])
         self.assertNotIn('premier message',captured[1]['message'])
         self.assertEqual(captured[0]['system_message'],captured[1]['system_message'])
+        for body in captured:
+            self.assertEqual(body['message'],body['message'].rstrip())

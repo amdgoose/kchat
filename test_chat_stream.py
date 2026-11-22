@@ -16,7 +16,7 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
         for event in ('tool.completed', 'tool.failed'):
             self.assertFalse(chat_stream.tool_status(event, {'tool_name': 'kchat_generate_video'})['persistent'])
         self.assertTrue(chat_stream.tool_status('tool.started', {'tool_name': 'web_search'})['persistent'])
-        self.assertIn('Web', chat_stream.tool_status('tool.started', {'tool_name': 'web_search'})['text'])
+        self.assertFalse(chat_stream.tool_status('tool.completed', {'tool_name': 'web_search'})['persistent'])
 
     async def test_long_reflection_is_relayed_without_stop_or_replay(self):
         requests = []

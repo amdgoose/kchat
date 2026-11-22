@@ -4,6 +4,8 @@ KChat is a private, multi-user web interface powered by **Hermes Agent**. This r
 
 ## Features
 
+- Continuous LTX + FilmCraft videos up to 140 seconds, original-image guidance for speaking clips, relaxed speech and recoverable previews. Content quality is reviewed by the user. See [the November video update](docs/VIDEO-2026-11.md).
+
 - Rust Windows x86_64 cross-compilation with separate .exe ZIPs, DLL checks, and explicit build-versus-execution validation reports.
 
 - Application projects with preinstalled Rust/Cargo, C/C++, Python and Node.js tooling; compile/test/export workflows and preserved executable permissions.

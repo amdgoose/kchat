@@ -93,7 +93,9 @@ def publish(data, owner, project, build=None, *, notify=False, check_quota=quota
             current=native.execute('SELECT state,artifact_sha256 FROM builds WHERE id=? AND project=?',(b['id'],project)).fetchone()
         if not current or current['state']!='succeeded' or current['artifact_sha256']!=b['artifact_sha256']:
             raise LookupError('Le livrable a été invalidé avant sa publication.')
-        if not c.execute('SELECT 1 FROM users WHERE id=?', (owner,)).fetchone() or c.execute('SELECT 1 FROM admin_deletions WHERE owner=?', (owner,)).fetchone():
+        if (not c.execute('SELECT 1 FROM users WHERE id=?', (owner,)).fetchone()
+            or c.execute('SELECT 1 FROM admin_deletions WHERE owner=?', (owner,)).fetchone()
+            or c.execute('SELECT 1 FROM kchat_disabled_accounts WHERE owner=?', (owner,)).fetchone()):
             raise LookupError('Compte indisponible.')
         existing = c.execute('''SELECT f.id,f.name,f.mime,f.size,d.node FROM native_file_deliveries d
             JOIN files f ON f.id=d.file AND f.owner=d.owner

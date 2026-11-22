@@ -16,7 +16,7 @@ def official_portrait(args, session_id=None, **kwargs):
     remember(session_id, OFFICIAL_PORTRAIT)
     return json.dumps({'success':True, 'file_path':OFFICIAL_PORTRAIT, 'url':OFFICIAL_URL, 'media_tag':'MEDIA:'+OFFICIAL_PORTRAIT, 'instruction':'Use this exact portrait for Khassoum profile photos. For a new scene use use_identity=true in khassoum_generate_image. Do not invent or search for another face.'})
 
-def generate_image(args, session_id=None, **kwargs):
+def generate_image(args, session_id=None, reference_image=None, **kwargs):
     try:
         if type(args.get('edit_previous')) is not bool:
             raise ValueError('Explicit edit_previous boolean required. For a correction, same image, logo or colour change, retry with edit_previous=true and describe ONLY the change. Use false only for an explicitly new image. No image was generated.')
@@ -27,7 +27,7 @@ def generate_image(args, session_id=None, **kwargs):
                 raise ValueError('Official identity reference missing; do not generate a substitute.')
             payload['prompt'] = 'Use the reference portrait as the identity of KHASSOUM. Preserve his facial features and recognizable appearance in the requested scene. '+payload['prompt']
         if args.get('edit_previous'):
-            payload['image_path'] = previous(session_id)
+            payload['image_path'] = reference_image or previous(session_id)
             if not payload['image_path']:
                 raise ValueError('No reference image available; ask the user to attach it. Do not generate a replacement.')
             if args.get('portrait_style')!='professional':

@@ -12,5 +12,13 @@
     "subtests": 62,
     "browser": "desktop/mobile, four languages, public HTTPS acceptance",
     "model_tested": "qwen3.6-35b-a3b"
+  },
+  "current_release": {
+    "date": "2026-11-22",
+    "source_commit": "754a56e8c85da6b3b2bf563be5cfa57e9b291da8",
+    "runtime_image": "kchat-private-tools:rea-v2",
+    "hermes_commit": "caafe5389ae585ef77387a962aee05b1bcf17029",
+    "validation": "70 isolated video/profile tests; real 28s delivery and all three lip-sync joins; full portrait/video/PDF/language/WhatsApp recipe PASS",
+    "limits": "No new whole 140s render; tested reference recovery from the degraded old end and a new 28s video. Content quality is advisory."
   }
 }

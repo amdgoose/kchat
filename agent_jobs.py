@@ -357,7 +357,7 @@ def claim_job():
     with account.db() as c:
         c.execute('BEGIN IMMEDIATE')
         if c.execute("SELECT 1 FROM agent_runs WHERE kind='job' AND state IN ('starting','running','cancel_requested','stopping')").fetchone():return None
-        job=c.execute("SELECT j.* FROM agent_jobs j JOIN users u ON u.id=j.owner WHERE j.state='active' AND j.due<=? AND NOT EXISTS(SELECT 1 FROM admin_deletions d WHERE d.owner=j.owner) ORDER BY j.due LIMIT 1",(time.time(),)).fetchone()
+        job=c.execute("SELECT j.* FROM agent_jobs j JOIN users u ON u.id=j.owner WHERE j.state='active' AND j.due<=? AND NOT EXISTS(SELECT 1 FROM admin_deletions d WHERE d.owner=j.owner) AND NOT EXISTS(SELECT 1 FROM kchat_disabled_accounts x WHERE x.owner=j.owner) ORDER BY j.due LIMIT 1",(time.time(),)).fetchone()
         if not job:return None
         sid=secrets.token_hex(16);rid,native=record(c,job['owner'],'job',sid,job['prompt'],'scheduled-'+secrets.token_hex(12),job['id'])
         c.execute('INSERT INTO sessions(id,owner,native,title,updated) VALUES (?,?,?,?,?)',(sid,job['owner'],native,'Tâche · '+job['name'],time.time()))

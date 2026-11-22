@@ -1,0 +1,14 @@
+[Unit]
+Description=KChat/Hermes regression after a settled software update
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/arnaud/HERMES/ops/kchat-regression
+ExecStart=/home/arnaud/HERMES/.venv/bin/python /home/arnaud/HERMES/ops/kchat-regression/cli.py watch
+UnsetEnvironment=PYTHONHOME PYTHONPATH VIRTUAL_ENV UV_PROJECT_ENVIRONMENT HERMES_HOME KCHAT_DATA KCHAT_ORIGIN
+UMask=0077
+TimeoutStartSec=30min
+Nice=10
+SuccessExitStatus=75
+StandardOutput=append:/home/arnaud/HERMES/kchat-data/regression/watcher.log
+StandardError=inherit

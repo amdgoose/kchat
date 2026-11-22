@@ -1,0 +1,11 @@
+[Unit]
+Description=Detect KChat/Hermes updates without rerunning unchanged versions
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+AccuracySec=15s
+Unit=kchat-regression-check.service
+
+[Install]
+WantedBy=timers.target

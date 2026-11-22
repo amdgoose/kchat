@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 import context_usage as context
 import test_features as fixtures
@@ -21,12 +22,13 @@ class ContextTests(unittest.TestCase):
         anchor=capture_usage_anchor(1200,80,messages)
         messages.append({'role':'assistant','content':'Hi'})
         class FakeDB:
-            def __init__(self,*args,**kwargs):assert kwargs['read_only'] is True
-            def get_session(self,sid):return {'model':'custom'}
-            def get_session_model_config_value(self,*args):return anchor
-            def get_messages_as_conversation(self,sid):return messages
-            def close(self):pass
-        with tempfile.TemporaryDirectory() as folder,patch('hermes_state.SessionDB',FakeDB):
+            def __init__(self,*args):self.sessions=self;self.messages=self
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def get(self,sid):return SimpleNamespace(model='custom')
+            def get_model_config_value(self,*args):return anchor
+            def read_conversation(self,*args):return [SimpleNamespace(role=m['role'],as_openai_message=lambda m=m:m) for m in messages]
+        with tempfile.TemporaryDirectory() as folder,patch('persistence_assembly.open_persistence_reader',FakeDB):
             Path(folder,'state.db').touch()
             result=context.native_usage(folder,'native')
             self.assertEqual(result['context_used'],1280);self.assertFalse(result['context_estimated'])

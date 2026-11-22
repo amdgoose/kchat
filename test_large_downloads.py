@@ -36,8 +36,7 @@ class LargeDownloadTests(unittest.TestCase):
             with patch.object(account,'SITES',Path(sites)):
                 published=account.site({'action':'publish','files':[{'path':'apps/app.zip','file_id':exported['attachment_id']}]},native)
                 self.assertEqual(published['files'][0]['size'],200_000_000)
-                slug=published['url'].rstrip('/').rsplit('/',1)[-1]
-                target=Path(sites)/slug/'apps/app.zip'
+                target=Path(sites)/'person_test/apps/app.zip'
                 self.assertEqual(hashlib.file_digest(path.open('rb'),'sha256').digest(),hashlib.file_digest(target.open('rb'),'sha256').digest())
                 with path.open('ab') as stream:stream.write(b'X')
                 run=worker();self.assertNotEqual(run.returncode,0)

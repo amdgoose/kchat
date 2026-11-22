@@ -143,8 +143,7 @@ def dispatch(args):
             allowed = {name: tool for name, tool in CLIENT.tools.items() if name in STATIC}
             if action == 'catalog':
                 query = str(args.get('query', '')).lower()[:200]
-                installed=json.loads(Path('/opt/rea/node_modules/rea-agents/package.json').read_text())['version']
-                return {'success': True, 'version': installed, 'provider': 'ghidra',
+                return {'success': True, 'version': '6.5.0', 'provider': 'ghidra',
                     'scope': 'private_account_container', 'tools': [
                         {'name': name, 'description': tool.get('description', '')[:220],
                          'required': tool.get('inputSchema', {}).get('required', [])}

@@ -14,7 +14,9 @@ FORMATS={'pdf':'application/pdf','docx':'application/vnd.openxmlformats-officedo
 
 def plain(text):
     text=re.sub(r'```[\s\S]*?```|(?m:^\s*>.*$)|`[^`]*`|"[^"\n]*"|«[^»]*»',' ',text or '')
-    return unicodedata.normalize('NFKD',text.replace('’',"'")).encode('ascii','ignore').decode().lower()
+    value=unicodedata.normalize('NFKD',text.replace('’',"'")).encode('ascii','ignore').decode().lower()
+    from request_understanding import routing_text
+    return routing_text(value)
 
 def init():
     with account.db() as c:
@@ -63,6 +65,7 @@ def continuation(text):
     if len(value)>600:return False
     # Explicit new subjects and code requests start a fresh task even after a PDF.
     if re.search(r'\b(?:nouvelle? (?:question|sujet|demande)|autre sujet|maintenant|code|script|programme|application|tetris|calculatrice)\b',value):return False
+    if re.search(r'^(?:(?:le|ce|mon|ton)\s+(?:cv|curriculum vitae)\b|(?:la|cette)\s+photo\b)',value) and re.search(r'manqu|contien|apparai|absen|superpos|chevauch|illisib|trop|pas|corrig|ajout|integr|remplac|modifi|chang|\bmets?\b|mettre|refai',value):return True
     return bool(re.search(r'^(?:oui\b|ok\b|d.accord\b|vas.y\b|go\b|try again\b|retry\b|reessa\w*\b|recommence\b|refais\b|corrige\b|renvoie\b|envoie\b|ajoute\b|supprime\b|retire\b|modifie\b|mets\b|met\b|change\b|il manque\b|ca ne\b|cela ne\b|le (?:pdf|document|fichier)\b|et (?:par|sur|en)\b|par (?:whatsapp|email)\b|sur whatsapp\b)',value))
 
 def channels_requested(text):
@@ -71,12 +74,13 @@ def channels_requested(text):
     # Requests to build a sender are not instructions to actually send a message.
     value=re.sub(r'\b(?:qui|pour|capable de|permet(?:tant)? de)\s+(?:(?:m|t|l|s)[\x27 ])?(?:envoi\w*|envoy\w*|send\w*)\b[^;.!?]*(?=\bet (?:tu|envoie|envoi|m.envoie)|$)',' ',value)
     send=bool(re.search(r'\b(?:envoi\w*|envoy\w*|renvoi\w*|renvoy\w*|transmet\w*|transfer\w*|expedi\w*|send|partage\w*)\b|\b(?:email|mail|text|message)\s+me\b',value))
-    question_only=bool(re.search(r'\b(?:pourquoi|comment|autrefois|sais.tu)\b',value))
+    question_only=bool(re.search(r'\b(?:pourquoi|comment|autrefois|sais.tu|why)\b|\bhow\s+(?:do|can|to)\b',value))
     if re.search(r'\b(?:tu m.as|as.tu|tu as|deja|did you|have you)\b.{0,25}\b(?:envoy\w*|sent)\b',value) and not re.search(r'\b(?:renvoi\w*|renvoy\w*)\b',value):question_only=True
     for channel,pattern in [('whatsapp',r'whats?\s*app'),('email',r'e[ -]?mail|courriel|mail')]:
         explicit_email=channel=='email' and bool(re.search(r'[a-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}',value))
         if not re.search(r'\b(?:'+pattern+r')\b',value) and not explicit_email:continue
-        negated=bool(re.search(r'\b(?:pas|sans|aucun|no)\s+(?:par |sur |d[\x27 ]|de )?(?:'+pattern+r')\b',value))
+        negated=bool(re.search(r'\b(?:pas|sans|aucun|no|not|without)\s+(?:par |sur |d[\x27 ]|de )?(?:'+pattern+r')\b',value))
+        negated=negated or bool(re.search(r"\b(?:do not|don't|dont|never)\s+(?:send|forward|share)[^,.!?;]{0,35}\b(?:"+pattern+r')\b',value))
         negated=negated or bool(re.search(r'\b(?:ne|n[\x27 ])[^.!?;]{0,35}\b(?:envoi\w*|envoy\w*|send)\b[^.!?;]{0,35}\b(?:pas|plus|jamais)\b',value))
         channel_only=bool(re.fullmatch(r'(?:(?:oui|yes|ok)[, ]+|et )?(?:par|sur|via|en|by|on) (?:'+pattern+r')[ .!]*',value.strip()))
         if not negated and not question_only and (send or channel_only):found.add(channel)
@@ -97,6 +101,7 @@ def resolve(messages):
         if not follow:artifact='chat'
         if re.search(r'\b(?:code|script|sources?)\b',value):artifact='code'
         elif re.search(r'\b(?:application|calculatrice|programme|binaire|jeu)\b',value):artifact='application'
+        elif re.search(r'\bcv\b|curriculum vitae',value):artifact='resume'
         formats=new_formats
         if not formats and follow:formats=previous_formats
         channels=channels_requested(text)

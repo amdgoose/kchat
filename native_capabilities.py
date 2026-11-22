@@ -10,7 +10,7 @@ import tempfile
 import threading
 import time
 import httpx
-import yaml
+import hermes_yaml as yaml
 import account_tools as account
 import personal_tools as personal
 import agent_jobs
@@ -184,10 +184,22 @@ def vision(args,native,source_name='image_url',tool='vision_analyze'):
     return global_tool(tool,{**args,source_name:str(file['path'])},native)
 
 def dispatch(name,args,native):
+    if name.startswith("mcp__kchat_craft__"):
+        import craft_tools
+        craft_tools.validate(name,args)
+    if name=='kchat_admin_accounts':
+        import account_admin
+        return account_admin.manage(args,native)
+    if name=='kchat_host':
+        import sandbox_tools
+        return sandbox_tools.host(args,native)
     import sandbox_service as service
     if name=='_memory_snapshot':return personal.memory({'action':'recall'},native)
     if name.startswith('_shared_'):return shared(name.removeprefix('_shared_'),args,native)
     u=account.identity(native);agent_jobs.guard(u,GUARDS.get(name,name),args)
+    if name.startswith('mcp__kchat_craft__'):
+        import powerpoint_templates
+        powerpoint_templates.guard_craft(u['id'],u['session'],name,args)
     if u.get('_agent_run') and (name in ('manage_connections','manage_catalog','skill_manage') or name not in NAMES):raise ValueError('Cette intégration ou modification du profil appartient à la conversation principale.')
     result=service.run_native(u,native,'native',{'name':name,'args':args})
     if name in ('image_generate','video_generate','text_to_speech') and result.get('success') and result.get('file_path'):

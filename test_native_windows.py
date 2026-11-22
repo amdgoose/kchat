@@ -372,7 +372,6 @@ class APITests(unittest.TestCase):
         @contextmanager
         def db():
             connection = sqlite3.connect(account_db)
-            connection.row_factory = sqlite3.Row
             try:
                 yield connection; connection.commit()
             finally:
@@ -380,13 +379,9 @@ class APITests(unittest.TestCase):
         with db() as connection:
             connection.executescript("CREATE TABLE sessions(id TEXT,title TEXT,updated REAL,stats TEXT);"
               "INSERT INTO sessions VALUES ('s','Nouvelle conversation',0,'{}');"
-              'CREATE TABLE messages(id INTEGER PRIMARY KEY,session TEXT,role TEXT,content TEXT,files TEXT,created REAL);'
-              'CREATE TABLE answer_metrics(message INTEGER PRIMARY KEY,data TEXT);')
+              'CREATE TABLE messages(id INTEGER PRIMARY KEY,session TEXT,role TEXT,content TEXT,files TEXT,created REAL);')
         async def input_content(payload, user):
             return payload.text, []
-        async def prepare_documents(*args):
-            return '', []
-        import turn_queue
         app = self.client.app
         scope = {'app': app, 'Request': Request, 'StreamingResponse': StreamingResponse, 'Strict': BaseModel,
                  'Field': Field, 'HTTPException': HTTPException, 'db': db, 'DATA': Path(self.temp.name),
@@ -396,12 +391,7 @@ class APITests(unittest.TestCase):
                  'rea_update_client': types.SimpleNamespace(parse=lambda text: None),
                  'native_windows_chat': chat, 'rea_mode': types.SimpleNamespace(enabled=lambda text: False),
                  'native_delivery': native_delivery,
-                 '__name__': 'native_endpoint_fixture',
-                 'sys': types.SimpleNamespace(modules={'native_endpoint_fixture': types.SimpleNamespace(db=db)}),
-                 'product_suite': types.SimpleNamespace(project_context=lambda *args: ('', [])),
-                 'turn_queue': turn_queue,
-                 'library_search': types.SimpleNamespace(prepare=prepare_documents),
-                 'features': types.SimpleNamespace(descendants=lambda *args: []),
+                 'features': types.SimpleNamespace(retrieve=lambda *args: ('', [])),
                  'current_time': types.SimpleNamespace(context=lambda: ''),
                  'background_busy': lambda sid: False, 'rate': lambda *args: None,
                  'PublicTextStream': object, 'input_content': input_content,
@@ -422,7 +412,7 @@ class APITests(unittest.TestCase):
         self.assertIn('/native status', final['text'])
         self.assertEqual(self.store.list('alice')[0]['build']['state'], 'queued')
         with db() as connection:
-            self.assertEqual([tuple(row) for row in connection.execute('SELECT role FROM messages ORDER BY id').fetchall()], [('user',), ('assistant',)])
+            self.assertEqual(connection.execute('SELECT role FROM messages ORDER BY id').fetchall(), [('user',), ('assistant',)])
 
 
 try:

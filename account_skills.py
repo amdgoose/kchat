@@ -3,10 +3,10 @@ from functools import lru_cache
 from pathlib import Path
 import json
 import time
-import yaml
+import hermes_yaml as yaml
 import account_tools as account
 CORE=Path('/home/arnaud/.hermes/hermes-agent')
-ROOTS={'bundled':CORE/'skills','optional':CORE/'optional-skills'}
+ROOTS={'bundled':CORE/'skills','optional':CORE/'optional-skills','craft':Path('/home/arnaud/HERMES/tools/craft-pilot/skills')}
 ALIASES={'action-items':'document-to-action-items','meeting-notes':'meeting-action-items','weekly-planning':'weekly-review-planning','citations':'grounded-citations','research':'arxiv','web-design':'popular-web-designs','writing':'humanizer','debugging':'systematic-debugging','code-review':'requesting-code-review'}
 @lru_cache(maxsize=4)
 def public_catalog(epoch):

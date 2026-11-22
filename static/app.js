@@ -137,6 +137,7 @@ async function refreshContext(){
   try{const value=await api('/sessions/'+sid+'/context');if(current===sid)updateContext(value);}catch(_){}finally{contextRequest=false;}
 }
 function newChat() {
+  if(typeof videoBanner!=='undefined'){videoBanner.hidden=true;activeVideo=null;}
   if (busy) return;
   nativeCursor=0;nativeBanner.hidden=true;
   current = null; files = []; selectedDocuments=[]; if(typeof updateSelectionBadge==='function')updateSelectionBadge(); $('prompt').value = ''; $('messages').replaceChildren(); $('welcome').hidden = false; $('current-title').textContent = 'Nouvelle conversation';
@@ -179,24 +180,28 @@ async function openSession(id) {
   if (busy) return;
   try {
     const s = await api('/sessions/' + id); current = id; files = []; renderAttachments();
-    nativeCursor=s.messages.reduce((v,m)=>Math.max(v,m.id||0),0);nativeBanner.hidden=true;
+    nativeCursor=s.messages.reduce((v,m)=>Math.max(v,m.id||0),0);nativeBanner.hidden=true;renderVideoProgress(s.video_sequence);
     $('welcome').hidden = !!s.messages.length; $('current-title').textContent = s.title;
     selectedDocuments=s.documents||[];if(typeof updateSelectionBadge==='function')updateSelectionBadge();
     renderSavedMessages(s.messages);
     if (typeof productSessionOpened === 'function') await productSessionOpened(id); stats(s.stats); closeHistory(); await refreshSessions(); scrollBottom();
-    if (s.busy) { notice('chat-error', 'Une réponse est encore en cours. Elle sera enregistrée ici ; rouvre cette conversation dans un instant.'); }
+    if (s.busy&&!s.video_sequence?.active) { notice('chat-error', 'Une réponse est encore en cours. Elle sera enregistrée ici ; rouvre cette conversation dans un instant.'); }
     else notice('chat-error','');
   } catch(e) { notice('chat-error',e.message,true); }
 }
-function addFiles(container, entries) {
+function addFiles(container, entries, reveal = false) {
   container.replaceChildren();
+  const conversation=$('conversation'), previousTop=conversation.scrollTop;
+  const follow=reveal && conversation.scrollHeight-previousTop-conversation.clientHeight<220;
+  const show=()=>{if(follow && container.isConnected && conversation.scrollTop>=previousTop-2)scrollBottom();};
   for (const f of entries || []) {
     const a = document.createElement('a'); a.href = '/api/files/' + encodeURIComponent(f.id); a.target = '_blank'; a.rel = 'noopener'; a.title = f.name;
-    if (f.mime.startsWith('image/')) { const im = document.createElement('img'); im.src = a.href; im.alt = f.name; im.loading = 'lazy'; a.append(im); }
+    if (f.mime.startsWith('image/')) { const im = document.createElement('img'); im.loading=follow?'eager':'lazy'; im.addEventListener('load',show,{once:true}); im.addEventListener('error',()=>{a.textContent='↧ Afficher ou télécharger '+f.name;show();},{once:true}); im.src = a.href; im.alt = f.name; a.append(im); }
     else if (f.mime.startsWith('audio/') || f.mime.startsWith('video/')) { const media = document.createElement(f.mime.startsWith('audio/')?'audio':'video'); media.src = a.href; media.controls = true; container.append(media); continue; }
     else a.textContent = '↧ ' + f.name;
     container.append(a);
   }
+  if(follow)requestAnimationFrame(show);
 }
 function addMessage(role, content, attached = [], sources = []) {
   $('welcome').hidden = true;
@@ -278,7 +283,7 @@ async function send() {
         else if(event.type==='complete') {
           answer = event.text;
           assistant.text.innerHTML = markdown(answer);
-          addFiles(assistant.media, event.files);
+          addFiles(assistant.media, event.files, true);
           if (typeof renderSources === 'function') renderSources(assistant.sourceBox, event.sources || []);
           stats(event.stats);
           if (typeof productAnswerControls === 'function') {
@@ -296,6 +301,22 @@ async function send() {
   finally{setBusy(false);renderAttachments();await refreshSessions().catch(()=>{});}
 }
 let nativeCursor=0,nativePollBusy=false,nativeProject=null;
+let activeVideo=null;
+const videoBanner=document.createElement('div');videoBanner.className='notice';videoBanner.hidden=true;videoBanner.setAttribute('role','status');
+const videoLabel=document.createElement('span'),videoCancel=document.createElement('button'),videoResume=document.createElement('button');
+videoCancel.className=videoResume.className='text-button';videoCancel.textContent='Annuler';videoResume.textContent='Reprendre';videoBanner.append(videoLabel,videoCancel,videoResume);$('chat-error').after(videoBanner);
+function renderVideoProgress(value){
+  activeVideo=value;videoBanner.hidden=!value||(!value.active&&!value.resumable);
+  if(!value)return;
+  videoLabel.textContent=`${value.phase} · ${value.completed}/${value.segments} tronçons terminés `;
+  videoCancel.hidden=!value.active;videoResume.hidden=!value.resumable;
+}
+async function manageVideo(action){
+  if(!activeVideo||!current)return;
+  const sid=current;videoCancel.disabled=videoResume.disabled=true;
+  try{const value=await api(`/sessions/${sid}/video/${activeVideo.id}/${action}`,{});if(current===sid)renderVideoProgress(value);}catch(error){notice('chat-error',error.message,true);}finally{videoCancel.disabled=videoResume.disabled=false;}
+}
+videoCancel.onclick=()=>manageVideo('cancel');videoResume.onclick=()=>manageVideo('resume');
 const nativeBanner=document.createElement('div');nativeBanner.className='notice';nativeBanner.hidden=true;nativeBanner.setAttribute('role','status');
 const nativeLabel=document.createElement('span'),nativeCancel=document.createElement('button');nativeCancel.className='text-button';nativeCancel.textContent='Annuler';nativeBanner.append(nativeLabel,nativeCancel);$('chat-error').after(nativeBanner);
 nativeCancel.onclick=async()=>{if(!nativeProject)return;nativeCancel.disabled=true;try{await api('/native-projects/'+nativeProject+'/cancel',{});nativeBanner.hidden=true;}catch(error){notice('chat-error',error.message,true);}finally{nativeCancel.disabled=false;}};
@@ -303,7 +324,8 @@ setInterval(async()=>{
   if(!me||!current||busy||nativePollBusy||document.hidden)return;
   const sid=current;nativePollBusy=true;
   try{
-    const progress=await api('/sessions/'+sid+'/native-progress');if(current!==sid||busy)return;
+    const [progress,videoProgress]=await Promise.all([api('/sessions/'+sid+'/native-progress'),api('/sessions/'+sid+'/video-progress')]);if(current!==sid||busy)return;
+    renderVideoProgress(videoProgress.video);
     nativeProject=progress.project;if(nativeLabel.textContent!==progress.phase+' ')nativeLabel.textContent=progress.phase+' ';nativeBanner.hidden=!progress.active;
     if(progress.latest_message_id>nativeCursor){
       const value=await api('/sessions/'+sid);if(current!==sid||busy)return;

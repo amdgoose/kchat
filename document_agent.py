@@ -11,10 +11,9 @@ import tempfile
 import time
 
 import httpx
-import yaml
+import hermes_yaml as yaml
 
 import account_tools as account
-import document_renderer as renderer
 
 BASE=Path(__file__).resolve().parent
 CONFIG=Path('/home/arnaud/HERMES/.hermes-web/config.yaml')
@@ -68,6 +67,10 @@ def source_content(args,u):
     content=args.get('content','')
     if not isinstance(content,str):raise ValueError('Le contenu est un texte.')
     if args.get('source_file'):
+        with account.db() as db:
+            retained=db.execute("SELECT source FROM document_jobs WHERE owner=? AND session=? AND state='completed' AND (id=? OR file_id=?) AND source!='' ORDER BY created DESC LIMIT 1",(u['id'],u['session'],args['source_file'],args['source_file'])).fetchone()
+        if retained:
+            return (content+'\n\n'+retained['source']).strip()
         file=account.file_for(u,args['source_file'])
         if file['mime']!='application/pdf':raise ValueError('La reprise de fichier accepte un PDF du compte.')
         import pymupdf as fitz
@@ -99,6 +102,7 @@ def json_reply(content):
 
 
 def complete_plan(layout,blocks):
+    import document_renderer as renderer
     """The model selects boundaries; trusted code always includes every source block."""
     starts=layout.get('section_starts');ids=[block['id'] for block in blocks]
     if not isinstance(starts,list) or not 1<=len(starts)<=60:raise ValueError('Débuts de sections Documents invalides.')
@@ -113,6 +117,7 @@ def complete_plan(layout,blocks):
 
 
 async def qwen_plan(blocks,title,feedback,job):
+    import document_renderer as renderer
     cfg=yaml.safe_load(CONFIG.read_text())['model'];url=cfg['base_url'].rstrip('/')+'/chat/completions'
     descriptors=[]
     for block in blocks:
@@ -187,6 +192,7 @@ def result_for(row,u):
 
 
 async def create(args,native):
+    import document_renderer as renderer
     import personal_tools
     u=account.identity(native);init()
     allowed={'content','title','source_file','request_id','format'}
@@ -198,13 +204,16 @@ async def create(args,native):
     key=args.get('request_id','');title=args.get('title','')
     if not isinstance(key,str) or not re.fullmatch('[A-Za-z0-9_-]{8,80}',key):raise ValueError('request_id Documents requis, 8-80 caractères.')
     if not isinstance(title,str) or len(title)>160 or re.search(r'<[^>]+>',title):raise ValueError('Titre Documents invalide.')
-    fingerprint=hashlib.sha256(json.dumps({key:value for key,value in args.items() if key!='request_id'},ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+    content=source_content(args,u)
+    import document_media
+    prepared,media,document_style=await asyncio.to_thread(document_media.prepare,u,content) if kind=='pdf' else (content,[],'report')
+    blocks=renderer.parse_source(prepared)
+    fingerprint=hashlib.sha256(json.dumps({'arguments':{key:value for key,value in args.items() if key!='request_id'},'source_sha256':hashlib.sha256(content.encode()).hexdigest(),'images':[(image['file'],image['source_sha256']) for image in media],'document_style':document_style},ensure_ascii=False,sort_keys=True).encode()).hexdigest()
     with account.db() as db:
         old=db.execute('SELECT * FROM document_jobs WHERE owner=? AND session=? AND request_key=?',(u['id'],u['session'],key)).fetchone()
     if old:
         if old['fingerprint']!=fingerprint:raise ValueError('Cet identifiant Documents correspond à un autre contenu.')
         return result_for(dict(old),u)
-    content=source_content(args,u);blocks=renderer.parse_source(content)
     with account.db() as db:
         db.execute('BEGIN IMMEDIATE');personal_tools.active(db,u['id'])
         old=db.execute('SELECT * FROM document_jobs WHERE owner=? AND session=? AND request_key=?',(u['id'],u['session'],key)).fetchone()
@@ -238,9 +247,15 @@ async def create(args,native):
             for attempt in range(MAX_ATTEMPTS):
                 alive(job)
                 try:
-                    plan,usage=await qwen_plan(blocks,title,feedback,job);model_calls.append(usage)
-                    path=await asyncio.to_thread(renderer.render_pdf,plan,blocks,work/'document.pdf',attempt)
+                    if document_style=='resume':
+                        plan=renderer.validate_plan({'title':title or 'Curriculum vitae','subtitle':'','orientation':'portrait','groups':[{'heading':'','block_ids':[b['id'] for b in blocks]}]},blocks)
+                    else:
+                        plan,usage=await qwen_plan(blocks,title,feedback,job);model_calls.append(usage)
+                    path=await asyncio.to_thread(renderer.render_pdf,plan,blocks,work/'document.pdf',attempt,media=media,document_style=document_style)
                     report=await asyncio.to_thread(renderer.validate_pdf,path,blocks,work/('previews-'+str(attempt)))
+                    report.update(document_style=document_style,images=await asyncio.to_thread(document_media.validate,path,media))
+                    if document_style=='resume' and any(max(image['bbox'][2]-image['bbox'][0],image['bbox'][3]-image['bbox'][1])>90 for image in report['images']):
+                        raise ValueError('La photo du CV dépasse la taille portrait autorisée.')
                     if not report['ok']:raise ValueError('; '.join(report['issues']))
                     reviews=await visual_review(report['previews'],job)
                     if not all(review['layout_ok'] and not review['issues'] for review in reviews):raise ValueError('Contrôle visuel : '+json.dumps(reviews,ensure_ascii=False))

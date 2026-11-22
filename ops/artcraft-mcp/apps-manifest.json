@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "id": "wordcraft",
+      "name": "WordCraft",
+      "command": "/opt/craft/wordcraft/bin/wordcraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "deckcraft",
+      "name": "DeckCraft",
+      "command": "/opt/craft/deckcraft/bin/deckcraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "photocraft",
+      "name": "PhotoCraft",
+      "command": "/opt/craft/photocraft/bin/photocraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "vectorcraft",
+      "name": "VectorCraft",
+      "command": "/opt/craft/vectorcraft/bin/vectorcraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "filmcraft",
+      "name": "FilmCraft",
+      "command": "/opt/craft/filmcraft/bin/filmcraft-cli",
+      "args": [
+        "mcp"
+      ]
+    },
+    {
+      "id": "lightcraft",
+      "name": "LightCraft",
+      "command": "/opt/craft/lightcraft/bin/lightcraft-cli",
+      "args": [
+        "mcp"
+      ]
+    },
+    {
+      "id": "pdfcraft",
+      "name": "PdfCraft",
+      "command": "/opt/craft/pdfcraft/bin/pdfcraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "effectcraft",
+      "name": "EffectCraft",
+      "command": "/opt/craft/effectcraft/bin/effectcraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "anicraft",
+      "name": "AniCraft",
+      "command": "/opt/craft/anicraft/bin/anicraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "designcraft",
+      "name": "DesignCraft",
+      "command": "/opt/craft/designcraft/bin/designcraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "figcraft",
+      "name": "FigCraft",
+      "command": "/opt/craft/figcraft/bin/figcraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "texturecraft",
+      "name": "TextureCraft",
+      "command": "/opt/craft/texturecraft/bin/texturecraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "materialcraft",
+      "name": "MaterialCraft",
+      "command": "/opt/craft/materialcraft/bin/materialcraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "soundcraft",
+      "name": "SoundCraft",
+      "command": "/opt/craft/soundcraft/bin/soundcraft-cli",
+      "args": [
+        "mcp",
+        "--automation-read-root",
+        "/workspace",
+        "--automation-write-root",
+        "/workspace"
+      ]
+    },
+    {
+      "id": "cadcraft",
+      "name": "CADCraft",
+      "command": "/opt/craft/cadcraft/bin/cadcraft-cli",
+      "args": [
+        "mcp"
+      ]
+    },
+    {
+      "id": "gridcraft",
+      "name": "GridCraft",
+      "command": "/opt/craft/gridcraft/bin/gridcraft-cli",
+      "args": [
+        "mcp"
+      ]
+    },
+    {
+      "id": "craft-anything",
+      "name": "Craft Anything",
+      "command": "/opt/craft/craft-anything/bin/craft-anything-cli",
+      "args": [
+        "mcp",
+        "--restricted"
+      ]
+    }
+  ]
+}

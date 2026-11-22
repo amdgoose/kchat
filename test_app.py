@@ -60,9 +60,6 @@ class PublicStreamTests(unittest.TestCase):
 class SecurityTests(unittest.TestCase):
     def setUp(self):
         self.c = TestClient(a.app, base_url='https://testserver')
-        # Independent test cases must not consume each other's IP rate budget.
-        with a.db() as connection:
-            connection.execute('DELETE FROM limits')
         self.h = {'Origin':'https://testserver', 'X-KChat-Request':'1'}
         self.email = 'test-' + a.secrets.token_hex(5) + '@example.com'
         self.password = 'correct horse battery staple!'

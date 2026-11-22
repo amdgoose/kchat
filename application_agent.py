@@ -1,7 +1,8 @@
 """Account-scoped Windows application pipeline: generate, compile, repair, export."""
 import asyncio,base64,hashlib,json,logging,re,secrets,shlex,time,unicodedata
 from pathlib import Path
-import httpx,yaml
+import httpx
+import hermes_yaml as yaml
 import account_tools as account
 from contextlib import suppress
 from application_project import validate_bundle

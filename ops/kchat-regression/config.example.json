@@ -1,0 +1,17 @@
+{
+  "app": "/home/arnaud/HERMES/tools/kchat",
+  "core": "/home/arnaud/.hermes/hermes-agent",
+  "profile": "/home/arnaud/HERMES/.hermes-web/profiles/kchat",
+  "data": "/home/arnaud/HERMES/kchat-data",
+  "state": "/home/arnaud/HERMES/kchat-data/regression",
+  "studio": "/home/arnaud/Arnaud/AI/ltx25-studio",
+  "python": "/home/arnaud/HERMES/.venv/bin/python",
+  "base_url": "http://127.0.0.1:9120",
+  "origin": "https://kchat.toure.pro",
+  "operator_owner": "REPLACE_WITH_THE_AUTHORIZED_OPERATOR_ACCOUNT_ID",
+  "settle_seconds": 300,
+  "run_timeout_seconds": 1500,
+  "frames": 161,
+  "fps": 24,
+  "deadlines": {"greeting": 30, "portrait": 60, "video": 300, "pdf": 90, "language": 45, "whatsapp": 60}
+}

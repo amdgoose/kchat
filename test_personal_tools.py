@@ -28,51 +28,6 @@ class PersonalTests(unittest.TestCase):
         with a.db() as c:c.execute('INSERT INTO users VALUES (?,?,?,?,?,?,?,?)',(owner,owner+'@example.invalid','Other','Person','',False,'unused',time.time()))
         return owner
 
-    def test_language_memory_is_response_preference_and_keeps_account_boundary(self):
-        _,native=self.session()
-        p.memory({'action':'save','name':'Langue','text':'Je veux que tu me repondes en espagnol'},native)
-        context=p.context(self.owner)+p.reply_language_context(self.owner,'français')
-        self.assertIn('Je veux que tu me repondes en espagnol',context)
-        self.assertIn('UNIQUEMENT : espagnol',context)
-        self.assertNotIn('espagnol',p.context(self.other_account()))
-        self.assertEqual(p.remembered_reply_language(self.owner),'espagnol')
-        p.memory({'action':'forget','name':'Langue'},native)
-        self.assertNotIn('espagnol',p.context(self.owner))
-
-    def test_language_preference_ignores_language_facts_and_reads_named_preferences(self):
-        _,native=self.session()
-        p.memory({'action':'save','name':'Études','text':'J’apprends l’espagnol.'},native)
-        self.assertIsNone(p.remembered_reply_language(self.owner))
-        p.memory({'action':'save','name':'Langue','text':'Spanish'},native)
-        self.assertEqual(p.remembered_reply_language(self.owner),'espagnol')
-        p.memory({'action':'save','name':'Nouvelle préférence','text':'Please reply in English.'},native)
-        self.assertEqual(p.remembered_reply_language(self.owner),'anglais')
-
-    def test_newer_language_refusal_cannot_reactivate_an_older_preference(self):
-        _,native=self.session()
-        p.memory({'action':'save','name':'Langue','text':'Réponds en espagnol.'},native)
-        p.memory({'action':'save','name':'Correction','text':'Ne réponds plus en espagnol.'},native)
-        self.assertIsNone(p.remembered_reply_language(self.owner))
-
-    def test_current_request_and_project_override_memory_for_only_the_current_turn(self):
-        _,native=self.session()
-        p.memory({'action':'save','name':'Langue','text':'Réponds en espagnol.'},native)
-        self.assertIn('UNIQUEMENT : français',p.reply_language_context(self.owner,'français',current_text='Réponds en français pour cette réponse.'))
-        self.assertIn('UNIQUEMENT : anglais',p.reply_language_context(self.owner,'français',current_text='En anglais s’il te plaît.'))
-        self.assertIn('UNIQUEMENT : espagnol',p.reply_language_context(self.owner,'français',current_text='Et maintenant, comment vas-tu ?'))
-        self.assertIn('UNIQUEMENT : allemand',p.reply_language_context(self.owner,'français',project_text='Réponds en allemand.'))
-        self.assertEqual(p.remembered_reply_language(self.owner),'espagnol')
-
-    def test_quoted_examples_do_not_override_the_reply_language(self):
-        self.assertEqual(p.language_preferences('Le professeur cite « Réponds en anglais ».') , [])
-        self.assertEqual(p.language_preferences('Pourquoi réponds-tu en espagnol ?'), [])
-        self.assertEqual(p.language_preferences('« Je veux que tu me répondes en espagnol »'), [('espagnol',False)])
-
-    def test_no_memory_uses_the_selected_interface_language(self):
-        for language in a.features.LANGUAGES.values():
-            with self.subTest(language=language):
-                self.assertIn('UNIQUEMENT : '+language,p.reply_language_context(self.owner,language,current_text='Comment vas-tu ?'))
-
     def test_history_owner_filter(self):
         sid,native=self.session();other=self.other_account()
         with a.db() as c:

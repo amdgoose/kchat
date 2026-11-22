@@ -15,6 +15,7 @@ import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import JSONResponse
+from fastapi.responses import Response
 import account_tools as account
 import server_access
 import personal_tools as personal
@@ -22,6 +23,7 @@ import agent_jobs
 import document_agent
 import application_agent
 import runtime_state
+import runtime_checkpoint
 import native_capabilities
 import rea_update
 import socketserver
@@ -124,6 +126,8 @@ def ensure(owner):
                 '--tmpfs','/workspace:rw,exec,nosuid,nodev,size=1536m,mode=1777',
                 '--mount','type=bind,source=/home/arnaud/.hermes/hermes-agent/skills,target=/opt/hermes-skills/bundled,readonly',
                 '--mount','type=bind,source=/home/arnaud/.hermes/hermes-agent/optional-skills,target=/opt/hermes-skills/optional,readonly',
+                '--mount','type=bind,source=/home/arnaud/HERMES/tools/craft-pilot,target=/opt/craft,readonly',
+                '--mount','type=bind,source=/home/arnaud/HERMES/tools/kchat/sandbox/worker_parity.py,target=/opt/worker_parity.py,readonly',
                 '--mount','type=bind,source='+str(path)+',target=/proxy,readonly',active_image],timeout=40)
             boxes[owner]=box
             for attempt in range(40):
@@ -150,6 +154,10 @@ def worker_call(box,args,timeout=330):
     return json.loads(result.stdout)
 
 def run_native(u,native,kind,args):
+    if kind=='browser':
+        import site_workflow
+        hint=site_workflow.browser_hint(u,args.get('url'))
+        if hint:return hint
     scope=u['id']+':'+u['_agent_run']['id'] if u.get('_agent_run') else u['id']
     with owner_lock(scope):
         with account.db() as db:personal.active(db,u['id'])
@@ -176,7 +184,7 @@ def run_native(u,native,kind,args):
         if not u.get('_agent_run'):
             with account.db() as db:
                 personal.active(db,u['id']);db.execute('INSERT OR REPLACE INTO personal_browser VALUES (?,?)',(u['id'],state))
-    if (kind in ('native','native_original','native_catalog','native_tick','execute','file','rea') or (kind=='browser' and result.get('downloaded'))) and not u.get('_agent_run'):
+    if (kind in ('native','native_original','native_catalog','native_tick','execute','file','rea') or (kind=='browser' and result.get('downloaded'))) and not u.get('_agent_run') and runtime_checkpoint.needed(kind,args,result):
         try:
             with owner_lock(scope):runtime_state.save(u['id'],worker_call(box,{'kind':'state_export'}))
         except ValueError as error:
@@ -192,6 +200,10 @@ def native_file_bytes(u,native,path):
 
 
 def run_command(u,args):
+    if args.get('kind')=='browser':
+        import site_workflow
+        hint=site_workflow.browser_hint(u,args.get('url'))
+        if hint:return hint
     if args.get('kind')=='file':
         from workspace_arguments import normalize
         args=normalize(args)
@@ -208,7 +220,11 @@ def run_command(u,args):
             r=c.execute('SELECT state FROM personal_browser WHERE owner=?',(owner,)).fetchone()
         if kind=='browser' and r:a['storage']=json.loads(r[0])
         if kind=='file' and a.get('action')=='import':
-            f=account.file_for(u,a.get('file'));data=f['path'].read_bytes()
+            if isinstance(a.get('file'),str) and a['file'].startswith('site:'):
+                import site_workflow
+                f=site_workflow.published_source(u,a['file'])
+            else:f=account.file_for(u,a.get('file'))
+            data=f['path'].read_bytes()
             if len(data)>200_000_000:raise ValueError('Import limité à 200 Mo.')
             a['data']=base64.b64encode(data).decode();a['path']=a.get('path') or f['name']
         box=ensure(scope);box['used']=time.time();box['native']=u.get('_native') or box.get('native')
@@ -227,7 +243,7 @@ def run_command(u,args):
                     c.execute('BEGIN IMMEDIATE');personal.active(c,owner)
                     c.execute('INSERT OR REPLACE INTO personal_browser VALUES (?,?)',(owner,state))
         if kind=='file' and a.get('action')=='export' and 'data' in result:return export(u,result)
-        if (kind=='file' or (kind=='browser' and result.get('downloaded'))) and not u.get('_agent_run'):runtime_state.save(owner,worker_call(box,{'kind':'state_export'}))
+        if (kind=='file' or (kind=='browser' and result.get('downloaded'))) and not u.get('_agent_run') and runtime_checkpoint.needed(kind,a,result):runtime_state.save(owner,worker_call(box,{'kind':'state_export'}))
         return result
 
 
@@ -238,6 +254,10 @@ def export(u,result):
     # A model cannot evade the document/task boundary by generating a PDF with Python.
     import turn_policy
     turn_policy.guard_delivery_file(u,{'mime':mime})
+    template_check=None
+    if name.lower().endswith('.pptx'):
+        import powerpoint_templates
+        template_check=powerpoint_templates.validate_delivery(u['id'],u['session'],data)
     path=account.DATA/'files'/fid
     try:
         path.write_bytes(data);path.chmod(0o600)
@@ -246,7 +266,9 @@ def export(u,result):
             if account.occupied(c,u['id'])+len(data)>account.LIMIT:raise ValueError('Limite de stockage de 500 Mo atteinte.')
             c.execute('INSERT INTO files VALUES (?,?,?,?,?,?)',(fid,u['id'],name,mime,len(data),time.time()))
             c.execute('INSERT INTO account_artifacts VALUES (?,?,?,?)',(fid,u['id'],u['session'],time.time()))
-        return {'attachment_id':fid,'name':name,'mime':mime,'instruction':'Fichier joint automatiquement au chat et disponible pour kchat_send_message.'}
+        response={'attachment_id':fid,'name':name,'mime':mime,'instruction':'Fichier joint automatiquement au chat et disponible pour kchat_send_message.'}
+        if template_check:response['powerpoint_template']=template_check
+        return response
     except BaseException:path.unlink(missing_ok=True);raise
 
 
@@ -287,11 +309,14 @@ async def lifespan(app):
     document_agent.init();document_agent.recover()
     application_agent.init();application_agent.recover()
     runtime_state.init()
+    import video_sequences
+    video_sequences.recover()
     # Only remove containers explicitly labelled as owned by this service.
     old=docker(['ps','-aq','--filter','label=kchat.private-tools=1'],timeout=15).stdout.decode().split()
     if old:docker(['rm','-f',*old],timeout=30)
     with account.db() as c:c.execute("UPDATE personal_reminders SET state='uncertain',last_result='Service interrompu pendant l’envoi ; pas de renvoi automatique.' WHERE state='delivering'")
     done=threading.Event();thread=threading.Thread(target=maintenance,args=(done,),daemon=True);thread.start()
+    video_thread=threading.Thread(target=video_sequences.worker,args=(done,),daemon=True);video_thread.start()
     agent_jobs.stopping=False
     planner=asyncio.create_task(agent_jobs.scheduler())
     import native_autorepair
@@ -309,6 +334,7 @@ async def lifespan(app):
     try:await native_planner
     except asyncio.CancelledError:pass
     done.set();thread.join(timeout=95)
+    video_thread.join(timeout=20)
     for owner in list(boxes):stop(owner)
 
 
@@ -316,6 +342,15 @@ app=FastAPI(docs_url=None,openapi_url=None,lifespan=lifespan)
 
 @app.get('/health')
 def health():return {'ok':True}
+
+@app.post('/videos/sequence')
+async def video_sequence(request:Request):
+    authorize(request)
+    if int(request.headers.get('Content-Length','0'))>100000:raise HTTPException(413,'Requête trop longue.')
+    payload=await request.json()
+    import video_sequences
+    try:return await asyncio.to_thread(video_sequences.tool,payload.get('args',{}),payload.get('native'))
+    except ValueError as error:return {'success':False,'error':str(error)}
 
 @app.post('/call')
 async def call(request:Request):
@@ -413,6 +448,24 @@ async def find_web_image(request:Request):
         return {'success':False,'error':'La recherche sur le site demandé n’a pas abouti. Aucune image de substitution n’a été jointe.'}
 
 
+@app.post('/powerpoint-templates/preview')
+async def powerpoint_template_preview(request:Request,name:str,filename:str):
+    authorize(request)
+    import powerpoint_templates
+    from types import SimpleNamespace
+    data=bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data)>powerpoint_templates.MAX_BYTES:raise HTTPException(413,'Modèle trop volumineux.')
+    try:
+        name,_=powerpoint_templates.name_value(name)
+        metadata,_=powerpoint_templates.inspect(bytes(data),filename)
+    except ValueError as error:raise HTTPException(422,str(error)) from error
+    host=SimpleNamespace(DATA=account.DATA,log=logging.getLogger('kchat.powerpoint-templates'))
+    png=await asyncio.to_thread(powerpoint_templates.preview_local,host,bytes(data),metadata['format'],metadata,name)
+    return Response(content=png,media_type='image/png') if png else Response(status_code=204)
+
+
 @app.post('/documents/create')
 async def create_document(request:Request):
     authorize(request)
@@ -423,6 +476,16 @@ async def create_document(request:Request):
     except Exception:
         logging.getLogger('kchat.documents').exception('Document creation failed')
         return {'success':False,'error':'Documents est temporairement indisponible. Aucun fichier n’a été livré.'}
+
+@app.post('/sites/check')
+async def check_published_site(request:Request):
+    authorize(request)
+    if int(request.headers.get('Content-Length','0'))>4000:raise HTTPException(413,'Demande trop longue.')
+    payload=await request.json()
+    try:
+        import site_runtime
+        return await asyncio.to_thread(site_runtime.check,payload.get('args',{}),payload.get('native'),image=IMAGE)
+    except ValueError as error:return {'available':False,'error':str(error),'functional_tested':False}
 
 @app.post('/applications/create')
 async def create_application(request:Request):
@@ -478,6 +541,9 @@ async def delete(request:Request):
         c.execute("UPDATE application_jobs SET state='cancel_requested',updated=? WHERE owner=? AND state='running'",(time.time(),owner))
     try:await agent_jobs.cancel_owner(owner)
     except ValueError as e:raise HTTPException(409,str(e))
+    import video_sequences
+    try:await asyncio.to_thread(video_sequences.delete_owner,owner)
+    except ValueError as error:raise HTTPException(409,str(error)) from error
     def cleanup():
         with owner_lock(owner):
             with catalog_lock:scopes=[scope for scope in boxes if scope==owner or scope.startswith(owner+':')]

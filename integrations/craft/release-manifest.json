@@ -1,0 +1,138 @@
+[
+  {
+    "repo": "wordcraft",
+    "version": "v0.18.1",
+    "package": "wordcraft-0.18.1-linux-x86_64.tar.gz",
+    "bytes": 118327756,
+    "sha256": "312a057d46dd80597c12dccfd1097ce25edea40baaaeb50bcb6f01ac1aebadb5",
+    "binaries": [
+      "wordcraft-0.18.1-linux-x86_64/bin/wordcraft-cli"
+    ],
+    "release_url": "https://github.com/storytold/wordcraft/releases/tag/v0.18.1"
+  },
+  {
+    "repo": "deckcraft",
+    "version": "v0.18.1",
+    "package": "deckcraft-0.18.1-linux-x86_64.tar.gz",
+    "bytes": 104936063,
+    "sha256": "5bae7d5566638624411ef968f2532ab3358dc280884144583e497c5631db8a26",
+    "binaries": [
+      "deckcraft-0.18.1-linux-x86_64/bin/deckcraft-cli"
+    ],
+    "release_url": "https://github.com/storytold/deckcraft/releases/tag/v0.18.1"
+  },
+  {
+    "repo": "craft-launcher",
+    "version": "v0.19.2",
+    "package": "artcraft-launcher-0.19.2-linux-x86_64.tar.gz",
+    "bytes": 13877728,
+    "sha256": "39a9aeb77f85ab06d65540b194f1582ec8c26529f7e10a8c9d6c07ff2180b66d",
+    "binaries": [],
+    "release_url": "https://github.com/storytold/craft-launcher/releases/tag/v0.19.2"
+  },
+  {
+    "repo": "photocraft",
+    "version": "v0.23.1",
+    "package": "photocraft-0.23.1-linux-x86_64.tar.gz",
+    "sha256": "4383aef67a07cc370ad250a6ed60015205d3e6c463faf3ff4b0f67b8178ccfc8",
+    "release_url": "https://github.com/storytold/photocraft/releases/tag/v0.23.1"
+  },
+  {
+    "repo": "vectorcraft",
+    "version": "v0.24.1",
+    "package": "vectorcraft-0.24.1-linux-x86_64.tar.gz",
+    "sha256": "a090514252fde145495ac6fc65d6ff1311d698998e57ba434d5d0896c3d1fbfa",
+    "release_url": "https://github.com/storytold/vectorcraft/releases/tag/v0.24.1"
+  },
+  {
+    "repo": "filmcraft",
+    "version": "v0.20.1",
+    "package": "filmcraft-0.20.1-linux-x86_64.tar.gz",
+    "sha256": "3e4fea3cb8d473e68f189a0a8792ba46160fab507adab3ab8920073fd41f24fa",
+    "release_url": "https://github.com/storytold/filmcraft/releases/tag/v0.20.1"
+  },
+  {
+    "repo": "lightcraft",
+    "version": "v0.21.1",
+    "package": "lightcraft-0.21.1-linux-x86_64.tar.gz",
+    "sha256": "b123de16915809a79e64ba4ee3aee9e1cded6ef23b737c06f81cdc7e2f286d62",
+    "release_url": "https://github.com/storytold/lightcraft/releases/tag/v0.21.1"
+  },
+  {
+    "repo": "pdfcraft",
+    "version": "v0.21.1",
+    "package": "pdfcraft-0.21.1-linux-x86_64.tar.gz",
+    "sha256": "c2919e9044effde318e66807ad2a21bbb74a9555b3c0b99f9ad0c40cf61ce25e",
+    "release_url": "https://github.com/storytold/pdfcraft/releases/tag/v0.21.1"
+  },
+  {
+    "repo": "effectcraft",
+    "version": "v0.24.1",
+    "package": "effectcraft-0.24.1-linux-x86_64.tar.gz",
+    "sha256": "5ce0393690144227fa9186e82308ad638a6ef6d9f976c996e6d03b5b51b65a7b",
+    "release_url": "https://github.com/storytold/effectcraft/releases/tag/v0.24.1"
+  },
+  {
+    "repo": "anicraft",
+    "version": "v0.2.1",
+    "package": "anicraft-0.2.1-linux-x86_64.tar.gz",
+    "sha256": "a3a8795bd6aea4b4bc5ca0f26c226a072330d38fe93f4edf5526360ebf7156fd",
+    "release_url": "https://github.com/storytold/anicraft/releases/tag/v0.2.1"
+  },
+  {
+    "repo": "designcraft",
+    "version": "v0.20.1",
+    "package": "designcraft-0.20.1-linux-x86_64.tar.gz",
+    "sha256": "e91630d4cdf578ccb1e2f39f88e24e8520f1482d51ae4714657ee471e2237f44",
+    "release_url": "https://github.com/storytold/designcraft/releases/tag/v0.20.1"
+  },
+  {
+    "repo": "figcraft",
+    "version": "v0.18.1",
+    "package": "figcraft-0.18.1-linux-x86_64.tar.gz",
+    "sha256": "8276d2ac55c6f77f7af3a411a9b00415d3feb0b59607a54523311340e653fc19",
+    "release_url": "https://github.com/storytold/figcraft/releases/tag/v0.18.1"
+  },
+  {
+    "repo": "texturecraft",
+    "version": "v0.6.1",
+    "package": "texturecraft-0.6.1-linux-x86_64.tar.gz",
+    "sha256": "e17d14a1ebb9f611da461708c29888750f982fdd7f0cd11e1690ec4a84068600",
+    "release_url": "https://github.com/storytold/texturecraft/releases/tag/v0.6.1"
+  },
+  {
+    "repo": "materialcraft",
+    "version": "v0.4.1",
+    "package": "materialcraft-0.4.1-linux-x86_64.tar.gz",
+    "sha256": "43115f8d3e2fee8f9f29bc07b03c984c2e8f6d04e0e1959439d73ec5cdf6830e",
+    "release_url": "https://github.com/storytold/materialcraft/releases/tag/v0.4.1"
+  },
+  {
+    "repo": "soundcraft",
+    "version": "v0.20.1",
+    "package": "soundcraft-0.20.1-linux-x86_64.tar.gz",
+    "sha256": "caefcf85c4f1138717d592d31ce5be07f2fca616ec36d63fac6760cdefbe28a9",
+    "release_url": "https://github.com/storytold/soundcraft/releases/tag/v0.20.1"
+  },
+  {
+    "repo": "cadcraft",
+    "version": "v0.20.1",
+    "package": "cadcraft-0.20.1-linux-x86_64.tar.gz",
+    "sha256": "57b6f1b41b4f3c542a82f103202ed1a779440e5ff8d25c08ef66abda1a8cb1b9",
+    "release_url": "https://github.com/storytold/cadcraft/releases/tag/v0.20.1"
+  },
+  {
+    "repo": "gridcraft",
+    "version": "v0.19.1",
+    "package": "gridcraft-0.19.1-linux-x86_64.tar.gz",
+    "sha256": "8d97bba2d5bb00fd69ed55064852c1fd914de40d5ecd55ca01c8df81b828946d",
+    "release_url": "https://github.com/storytold/gridcraft/releases/tag/v0.19.1"
+  },
+  {
+    "repo": "craft-anything",
+    "version": "v0.6.1",
+    "package": "craft-anything-0.6.1-linux-x86_64.tar.gz",
+    "sha256": "83ec0730c9117f399122b315c63ed4c3a8d31ac55bddd74cb8b33cd2f76ef704",
+    "release_url": "https://github.com/storytold/craft-anything/releases/tag/v0.6.1"
+  }
+]

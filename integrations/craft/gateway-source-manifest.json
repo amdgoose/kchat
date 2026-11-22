@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/storytold/craft-ai-integrations",
+  "commit": "a822ad5b4db2c0dcd7a43bb62d6d75251fd3f8b5",
+  "source_archive_sha256": "8992435c4744d16a7fa6fce13fe56820c274475b22af52ade12357443275ec03",
+  "build": "Two upstream crates; unchanged Rust sources; isolated workspace without unrelated GUI/model engines.",
+  "dependency_versions": {
+    "serde": "1.0.229",
+    "serde_json": "1.0.154",
+    "dirs": "7.0.0",
+    "tempfile": "3.27.0"
+  }
+}

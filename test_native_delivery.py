@@ -4,7 +4,6 @@ from contextlib import contextmanager
 import hashlib
 import io
 import json
-import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -73,7 +72,7 @@ class DeliveryTests(unittest.TestCase):
             self.assertEqual(node[:3], ('owner', f['name'], 'application'))
             self.assertEqual(c.execute('SELECT name FROM library WHERE id=?', (node[3],)).fetchone()[0], 'Applications Windows')
             message = c.execute('SELECT content,files FROM messages').fetchone()
-            self.assertIn(os.environ.get('KCHAT_ORIGIN','https://kchat.toure.pro') + '/api/files/' + f['id'], message[0])
+            self.assertIn('https://kchat.toure.pro/api/files/' + f['id'], message[0])
             self.assertEqual(json.loads(message[1])[0]['id'], f['id'])
 
     def test_parallel_retries_create_only_one_file_and_notification(self):
@@ -152,7 +151,7 @@ class DeliveryTests(unittest.TestCase):
     def test_status_render_uses_canonical_absolute_origin(self):
         p = self.store.status('owner', self.pid)
         answer = render(p)
-        self.assertIn('('+os.environ.get('KCHAT_ORIGIN','https://kchat.toure.pro')+'/api/native-projects/', answer)
+        self.assertIn('(https://kchat.toure.pro/api/native-projects/', answer)
         self.assertNotIn('api.kchat.toure.pro', answer)
 
 

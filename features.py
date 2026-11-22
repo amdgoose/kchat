@@ -275,7 +275,8 @@ def register(a):
         phone=normalize_phone(payload.phone)
         if not phone:raise HTTPException(422,'Indique ton numéro de téléphone.')
         a.rate('phone-reset-ip:'+a.ip(request),10,3600);a.rate('phone-reset:'+a.digest(phone),3,600)
-        with a.db() as c:row=c.execute('SELECT owner FROM phone_bindings WHERE phone=?',(phone,)).fetchone()
+        with a.db() as c:row=c.execute('''SELECT b.owner FROM phone_bindings b WHERE b.phone=?
+            AND NOT EXISTS(SELECT 1 FROM kchat_disabled_accounts d WHERE d.owner=b.owner)''',(phone,)).fetchone()
         owner=row[0] if row else None
         return challenge(owner,phone,'reset',prefs(owner)['language'] if owner else 'fr')
 
@@ -285,7 +286,8 @@ def register(a):
         with a.db() as c:
             c.execute('BEGIN IMMEDIATE')
             row=consume_code(c,payload,'reset')
-            if row and c.execute('SELECT 1 FROM phone_bindings WHERE phone=? AND owner=?',(row['phone'],row['owner'])).fetchone():
+            if (row and c.execute('SELECT 1 FROM phone_bindings WHERE phone=? AND owner=?',(row['phone'],row['owner'])).fetchone()
+                and not c.execute('SELECT 1 FROM kchat_disabled_accounts WHERE owner=?',(row['owner'],)).fetchone()):
                 c.execute('UPDATE users SET password=? WHERE id=?',(a.password_hash(payload.password),row['owner']))
                 c.execute('DELETE FROM logins WHERE owner=?',(row['owner'],))
                 c.execute('DELETE FROM resets WHERE owner=?',(row['owner'],))

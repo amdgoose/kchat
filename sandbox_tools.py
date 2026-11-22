@@ -67,8 +67,17 @@ def document(args,native):
     response=httpx.post('http://127.0.0.1:9121/documents/create',headers={'X-KChat-Tools':key},json={'native':native,'args':args},timeout=330)
     response.raise_for_status();return response.json()
 
+def video_sequence(args,native):
+    account.identity(native)
+    key=(account.DATA/'tools-bridge.key').read_text().strip()
+    response=httpx.post('http://127.0.0.1:9121/videos/sequence',headers={'X-KChat-Tools':key},json={'native':native,'args':args},timeout=40,trust_env=False)
+    response.raise_for_status();return response.json()
+
 def hermes(args,native):
     account.identity(native)
+    if args.get('action','call')=='call' and args.get('name') in ('kchat_admin_accounts','kchat_host'):
+        import native_capabilities
+        return native_capabilities.dispatch(args['name'],args.get('args',{}),native)
     key=(account.DATA/'tools-bridge.key').read_text().strip()
     payload={**args,'native':native}
     response=httpx.post('http://127.0.0.1:9121/hermes/call',headers={'X-KChat-Tools':key},json=payload,timeout=650)
