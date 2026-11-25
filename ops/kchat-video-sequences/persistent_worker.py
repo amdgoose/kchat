@@ -32,6 +32,9 @@ def main():
                     resident.install()
                 argv = list(request['argv'])
                 anchor_image=None
+                continuity_anchor=None
+                if '--kchat-continuity-anchor' in argv:
+                    index=argv.index('--kchat-continuity-anchor');continuity_anchor=argv[index+1];del argv[index:index+2]
                 if '--kchat-anchor-image' in argv:
                     index=argv.index('--kchat-anchor-image');anchor_image=argv[index+1];del argv[index:index+2]
                 retake_source = None
@@ -90,7 +93,8 @@ def main():
                         enhance_prompt=args.enhance_prompt,enhance_static_cache=args.enhance_static_cache,tiling_config=d.AUTO_TILING)
                     if retake_source:
                         from anchor_guidance import guide
-                        with guide(pipeline,anchor_image,args.width,args.height,193,torch.bfloat16,hdr):
+                        guidance={'frame_idx':25,'strength':1.0} if continuity_anchor else {}
+                        with guide(pipeline,continuity_anchor or anchor_image,args.width,args.height,193,torch.bfloat16,hdr,**guidance):
                             result=pipeline(video_path=retake_source,start_time=25/24,end_time=193/24,
                                 regenerate_video=True,regenerate_audio=True,**common)
                     else:

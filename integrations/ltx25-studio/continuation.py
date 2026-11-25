@@ -39,3 +39,10 @@ def prepare(source,directory):
 
 def trim_result(source,target):
     command(['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-i',str(source),'-vf',f'trim=start_frame={PREFIX},setpts=PTS-STARTPTS','-af',f'atrim=start={PREFIX/FPS},asetpts=PTS-STARTPTS','-frames:v',str(NEW),'-t','7','-c:v','libx264','-preset','fast','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-ar','48000',str(target)])
+
+def last_frame(source,target):
+    """Use the actual final frame of this canonical predecessor, never clip one."""
+    info=metadata(source);video=next(s for s in info['streams'] if s['codec_type']=='video')
+    if int(video['nb_frames'])!=NEW or video['avg_frame_rate']!='24/1':raise ValueError('A canonical seven-second predecessor is required')
+    command(['ffmpeg','-v','error','-nostdin','-y','-i',str(source),'-vf',f'select=eq(n\\,{NEW-1})','-frames:v','1',str(target)])
+    if not Path(target).is_file():raise ValueError('The final predecessor frame is unavailable')

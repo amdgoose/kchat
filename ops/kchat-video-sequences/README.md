@@ -29,10 +29,21 @@ lèvres. Une bande son arbitraire n’est pas rendue continue par le seul compta
 des images. Les paroles longues sont fournies intégralement dans dialogue_text.
 Aucune garantie de continuité indéfinie et aucune diminution automatique de HD.
 
-Pour les nouvelles vidéos parlantes, une image propre d’origine reste une référence fixe
-pour tous les prolongements, en plus du contexte audiovisuel précédent. Un
-keyframe LTX guide les détails et le visage ; le fichier PNG et son empreinte
-sont conservés. Un plan ancien garde ses anciens paramètres à la reprise.
+Depuis le 25 novembre, la référence fixe d’origine est réservée aux portraits
+explicitement cadrés comme tels, sans mouvement de caméra ou déplacement du
+personnage. Un keyframe LTX guide leurs détails et leur visage ; le fichier PNG
+et son empreinte sont conservés. Pour une démonstration, un zoom, un travelling
+ou un plan non explicitement défini comme portrait fixe, chaque prolongement
+utilise la fin audiovisuelle du tronçon précédent et sa véritable dernière
+image comme keyframe au début de la nouvelle région (image 25 du média avec
+contexte, force 1). La référence
+complète d’origine imposait aussi son ancien cadrage et produisait un retour au
+plan d’ouverture. Le prompt de continuation demande de poursuivre la pose, le
+cadrage, le mouvement et le geste en cours. Sans actions visuelles propres à
+chaque passage, il hérite de la scène visible au lieu de réinstaller la
+description du plan d’ouverture. Un plan ancien garde ses paramètres
+admis à la reprise. La stabilisation des détails à longue durée sur les plans
+mobiles reste une limite ; aucune nouvelle validation de 140 s n’est revendiquée.
 La parole est demandée un peu plus lente, autour de 150–170 mots/minute, avec
 de petites pauses. Les scripts rédigés par le modèle sont moins chargés ; le
 texte humain à dire mot pour mot reste intact. Aucun ralentissement du son seul.

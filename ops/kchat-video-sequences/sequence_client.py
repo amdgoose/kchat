@@ -6,6 +6,24 @@ import subprocess
 from pathlib import Path
 STUDIO=Path('/home/arnaud/Arnaud/AI/ltx25-studio')
 
+def continuity_profile(args,dialogue):
+    """A timed original-image keyframe is suitable only for a static portrait.
+
+    Moving shots use the previous AV tail and its actual final frame at the
+    generation boundary. Forcing the original full frame as an ending keyframe
+    also forces its old pose and camera scale.
+    Saved manifests always retain their admitted profile on resume.
+    """
+    if not dialogue:return 'native-av-v1'
+    text=' '.join([args.get('prompt',''),*(args.get('segment_prompts') or [])]).lower()
+    motion=r'\b(?:(?:camera|caméra)\s+(?:(?:slowly|smoothly|gently|gradually|lentement)\s+){0,2}(?:zooms?|pans?|tilts?|moves?|tracks?|dollies|orbits?)|zoom(?:ing)?\s+(?:in|out|avant|arrière)|(?:slow|smooth|progressive|lent)\s+zoom|tracking\s+shot|dolly\s+(?:in|out|shot)|camera\s+movement|travelling|walk(?:s|ing)?|run(?:s|ning)?|danc(?:es|ing)|turns?\s+around|stands?\s+up|sits?\s+down)\b'
+    for match in re.finditer(motion,text):
+        before=text[max(0,match.start()-40):match.start()]
+        if not re.search(r'\b(?:no|not|without|never|sans|aucun|aucune|pas\s+de)\s*(?:(?:any|a|an|the|de|du|le|la|un|une|camera)\s+)?$',before):
+            return 'previous-final-frame-v1'
+    static=r'\b(?:head\s+and\s+shoulders|head[- ]and[- ]shoulders|portrait|headshot|frontal\s+close[- ]?up|face\s+close[- ]?up|tête\s+et\s+épaules)\b'
+    return 'original-image-v1' if re.search(static,text) else 'previous-final-frame-v1'
+
 def atomic(path,data):
     temp=path.with_suffix('.tmp');temp.write_text(json.dumps(data,ensure_ascii=False));temp.chmod(0o600);temp.replace(path)
 def digest(path):
@@ -46,6 +64,19 @@ def prompts(base,count,supplied):
         visual=re.sub(r'"[^"\n]*"|«[^»]*»','',base)
         result=[base]+[visual+' Continue the ongoing actions and sound naturally. Do not restart or repeat a completed spoken sentence.' for _ in range(count-1)]
     return [text+' Continuous single shot. Preserve the same subjects, setting, framing, light and ongoing sound. No cut or abrupt audio restart.' for text in result]
+
+def dialogue_scene(args,message,index,profile):
+    if index and profile=='previous-final-frame-v1' and not args.get('segment_prompts'):
+        # Re-describing the opening setup can make Retake establish that shot
+        # again. The AV tail and current-frame keyframe already describe it.
+        return ('Continue the exact ongoing scene shown in the supplied video. '
+                'Keep its current camera distance, viewing angle and trajectory, '
+                'and the same person, clothing, objects and background. '
+                'The opening setup is complete. Do not re-establish it or zoom out '
+                'to show objects that have already left the frame. '
+                'Continue the ongoing gesture and sound naturally. Continuous single shot.')
+    scene=message if args['prompt'] in message else args['prompt']+' '+message
+    return re.sub(r'"[^"\n]*"|«[^»]*»','',scene)
 def main():
     from gradio_client import Client,handle_file
     sys.path.insert(0,'/home/arnaud/HERMES/tools/site-chat')
@@ -58,7 +89,7 @@ def main():
         video_dialogue.validate(dialogue,args['dialogue_language'])
     if args.get('audio_required',True) and not dialogue:
         messages=[text+' Audio: clearly audible, continuous environmental sounds matching this scene. Preserve the ongoing soundscape and any requested speech. A non-silent soundtrack is required.' for text in messages]
-    manifest_path=folder/'manifest.json';state=json.loads(manifest_path.read_text()) if manifest_path.exists() else {'segments':[],'crop':None,'continuity_profile':'original-image-v1' if dialogue else 'native-av-v1'}
+    manifest_path=folder/'manifest.json';state=json.loads(manifest_path.read_text()) if manifest_path.exists() else {'segments':[],'crop':None,'continuity_profile':continuity_profile(args,dialogue),'continuity_policy':'camera-aware-v2'}
     if dialogue:
         plan=video_dialogue.admitted_plan(dialogue,args['dialogue_language'],count,args.get('segment_prompts'),state.get('dialogue_plan'))
         state['dialogue_plan']=plan;parts=plan['parts']
@@ -116,7 +147,7 @@ def main():
                         context=' '.join(w['word'].strip() for w in words)
                     except (subprocess.SubprocessError,OSError,ValueError,KeyError):
                         context=' '.join(parts[i-1].split()[-6:])
-                visual=re.sub(r'"[^"\n]*"|«[^»]*»','',args['prompt']+' '+messages[i])
+                visual=dialogue_scene(args,messages[i],i,state.get('continuity_profile'))
                 saved_prompts[str(i)]=video_dialogue.continuation_prompt(visual,parts[i],args['dialogue_language'],context)
                 existing=STUDIO/'outputs'/('kchat-sequence-'+key)/'parameters.json'
                 if existing.is_file():saved_prompts[str(i)]=json.loads(existing.read_text())['prompt']
@@ -124,8 +155,9 @@ def main():
             messages[i]=saved_prompts[str(i)]
         initial=handle_file(str(image)) if image and i==0 else None
         previous=handle_file(str(folder/state['segments'][i-1]['canonical'])) if i else None
+        endpoint='/sequence_segment_anchored' if anchor else '/sequence_segment_continuous' if i and state.get('continuity_profile')=='previous-final-frame-v1' else '/sequence_segment'
         with contextlib.redirect_stdout(sys.stderr):
-            request=client.submit(messages[i],initial,previous,(args['seed']+i)%(2**32),key,*([handle_file(str(anchor))] if anchor else []),api_name='/sequence_segment_anchored' if anchor else '/sequence_segment')
+            request=client.submit(messages[i],initial,previous,(args['seed']+i)%(2**32),key,*([handle_file(str(anchor))] if anchor else []),api_name=endpoint)
         while not request.done():
             if (folder/'cancel').exists():
                 with contextlib.suppress(Exception):client.predict(key,api_name='/cancel_sequence')

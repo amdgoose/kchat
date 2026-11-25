@@ -33,7 +33,7 @@ def valid_sequence_key(key):
     import re
     return isinstance(key,str) and re.fullmatch(r'[a-f0-9]{32}-(?:[0-9]|1[0-9])',key) is not None
 
-def sequence_fingerprint(prompt,image,source,seed,anchor=None):
+def sequence_fingerprint(prompt,image,source,seed,anchor=None,continuity_anchor=False):
     def digest(path):
         if not path:return None
         h=hashlib.sha256()
@@ -42,6 +42,7 @@ def sequence_fingerprint(prompt,image,source,seed,anchor=None):
         return h.hexdigest()
     values=[prompt,digest(image),digest(source),int(seed),1280,768,24]
     if anchor:values.extend(['anchor-v1',digest(anchor)])
+    if continuity_anchor:values.append('previous-final-frame-v1')
     return hashlib.sha256(json.dumps(values,ensure_ascii=False).encode()).hexdigest()
 
 def write_parameters(job,metadata):
@@ -113,7 +114,7 @@ def cancel():
         engine.close()
     return 'Aucune génération active. Le cache du moteur a été libéré.'
 
-def generate(prompt, image, resolution, frames, fps, seed, strength, continuation_video=None, sequence_key=None,anchor_image=None):
+def generate(prompt, image, resolution, frames, fps, seed, strength, continuation_video=None, sequence_key=None,anchor_image=None,continuity_anchor=False):
     global process,active_sequence_key
     if not operation.acquire(blocking=False):
         raise gr.Error('Une opération est déjà en cours.')
@@ -126,7 +127,7 @@ def generate(prompt, image, resolution, frames, fps, seed, strength, continuatio
         if sequence_key:
             import re
             if not valid_sequence_key(sequence_key):raise ValueError('Invalid sequence key')
-            fingerprint=sequence_fingerprint(prompt,image,continuation_video,seed,anchor_image)
+            fingerprint=sequence_fingerprint(prompt,image,continuation_video,seed,anchor_image,continuity_anchor)
             job=OUTPUTS/('kchat-sequence-'+sequence_key)
             if (job/'parameters.json').is_file():
                 previous=json.loads((job/'parameters.json').read_text())
@@ -156,6 +157,11 @@ def generate(prompt, image, resolution, frames, fps, seed, strength, continuatio
         elif sequence_key:raw_output=job/'first-full.mp4'
         cmd, actual_prompt = build_command(prompt, image, resolution, frames, fps, seed, strength, raw_output)
         if continuation_video:cmd.extend(['--kchat-retake-source',str(prepared)])
+        if continuity_anchor:
+            if not continuation_video or not sequence_key or anchor_image:raise ValueError('A current-frame anchor requires a private continuation only')
+            from continuation import last_frame
+            current=job/'continuity-anchor.png';last_frame(continuation_video,current)
+            cmd.extend(['--kchat-continuity-anchor',str(current)])
         if anchor_image:
             if not continuation_video or not sequence_key:raise ValueError('An anchor requires a private continuation job')
             from PIL import Image,ImageOps
@@ -172,6 +178,7 @@ def generate(prompt, image, resolution, frames, fps, seed, strength, continuatio
         if continuation_video:metadata.update(mode='experimental_av_extension',context_frames=25,new_frames=168,new_seconds=7,source=str(continuation_video))
         if sequence_key:metadata.update(sequence_key=sequence_key,request_fingerprint=fingerprint,new_frames=168,new_seconds=7)
         if anchor_image:metadata.update(anchor_profile='original-image-v1',anchor_strength=.75)
+        if continuity_anchor:metadata.update(anchor_profile='previous-final-frame-v1',anchor_strength=1.,anchor_frame_idx=25)
         write_parameters(job,metadata)
         env = os.environ.copy()
         env.update(HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', TOKENIZERS_PARALLELISM='false')
@@ -296,6 +303,11 @@ with gr.Blocks(title='LTX Atelier · Local') as demo:
         sequence_text=gr.Textbox();sequence_image=gr.File(type='filepath');sequence_previous=gr.File(type='filepath');sequence_seed=gr.Number(precision=0);sequence_id=gr.Textbox()
         sequence_button=gr.Button();sequence_cancel=gr.Button();sequence_result=gr.Video();sequence_log=gr.Textbox()
     sequence_button.click(sequence_segment,[sequence_text,sequence_image,sequence_previous,sequence_seed,sequence_id],[sequence_result,sequence_log,saved],concurrency_limit=1,concurrency_id='engine',api_name='sequence_segment')
+    def sequence_segment_continuous(text,initial_image,previous_video,seed,key):
+        if initial_image or not previous_video:raise gr.Error('A canonical predecessor is required for continuation.')
+        yield from generate(text,None,'HD · 1280 × 768',193,24,seed,.8,continuation_video=previous_video,sequence_key=key,continuity_anchor=True)
+    with gr.Row(visible=False):continuous_button=gr.Button()
+    continuous_button.click(sequence_segment_continuous,[sequence_text,sequence_image,sequence_previous,sequence_seed,sequence_id],[sequence_result,sequence_log,saved],concurrency_limit=1,concurrency_id='engine',api_name='sequence_segment_continuous')
     def sequence_segment_anchored(text,initial_image,previous_video,seed,key,anchor):
         if not previous_video or not anchor:raise gr.Error('A continuation and its original reference are required.')
         if initial_image:raise gr.Error('Use the anchor field for the original image.')
