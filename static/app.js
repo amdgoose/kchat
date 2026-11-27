@@ -40,6 +40,7 @@ async function api(path, body, options = {}) {
 }
 function notice(id, text, error = false) { $(id).hidden = !text; $(id).textContent = text; $(id).classList.toggle('error', error); }
 function showAuth(next) {
+  if(typeof stopAccountUsage==='function')stopAccountUsage();
   mode = next; $('workspace').hidden = true; $('auth').hidden = false;
   const reg = mode === 'register', login = mode === 'login', reset = mode === 'reset' || mode === 'phonecode', activate = mode === 'activate';
   $('name-fields').hidden = !reg; $('whatsapp-fields').hidden = !reg;
@@ -104,6 +105,7 @@ async function boot() {
     $('auth').hidden = true; $('workspace').hidden = false;
     $('account-name').textContent = me.first; $('account-avatar').textContent = (me.first[0] + me.last[0]).toUpperCase();
     $('model-name').textContent = response.model;
+    if(typeof startAccountUsage==='function')startAccountUsage();
     await refreshSessions(); newChat();
     if (typeof productBoot === 'function') await productBoot();
   } catch (_) { showAuth('login'); }
@@ -118,6 +120,7 @@ function stats(value = {}) {
   $('duration').textContent = value.seconds != null ? value.seconds + ' s' : '— s';
   $('speed').textContent = value.output_tokens != null && value.seconds > 0 ? (value.output_tokens / value.seconds).toFixed(1) + ' tok/s' : '— tok/s';
   $('speed').title = 'Débit moyen sur la durée totale de la réponse, outils compris';
+  if(typeof refreshAccountUsage==='function')refreshAccountUsage();
 }
 function updateContext(value={}) {
   lastContext=value;

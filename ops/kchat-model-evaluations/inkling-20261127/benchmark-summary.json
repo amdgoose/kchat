@@ -1,0 +1,20 @@
+{
+  "qwen": {
+    "passes": 8,
+    "cases": 11,
+    "median_task_seconds": 0.5713737029582262,
+    "median_first_useful_seconds": 0.16325360722839832,
+    "median_decode_tokens_per_second": 92.40935754969233,
+    "median_decode_request_seconds": 2.919536143541336
+  },
+  "inkling": {
+    "passes": 9,
+    "cases": 11,
+    "median_task_seconds": 5.018863324075937,
+    "median_first_useful_seconds": 3.557392792776227,
+    "median_decode_tokens_per_second": 52.262040419274754,
+    "median_decode_request_seconds": 5.253016697242856
+  },
+  "comparison_limits": "Qwen production BF16 TP2 versus an isolated IQ4_NL Inkling on one MI210; task prompts and budgets identical, runtime/quantization differ. Simulated tool calls are not executed; code tests run in a CPU container. Not a 128K-context or concurrency production qualification.",
+  "sampling": "Deterministic temperature 0 quick-response comparison: Qwen enable_thinking=false, Inkling reasoning_effort=none (still emits reasoning). Actual KChat selects direct/precise per task. This is not a full adaptive KChat-agent quality benchmark."
+}

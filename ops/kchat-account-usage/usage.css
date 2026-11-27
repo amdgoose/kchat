@@ -1,0 +1,13 @@
+.account-usage{margin:10px 3px 0;color:var(--muted,#a2b098);font-size:11px;line-height:1.6}
+.account-usage summary{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;cursor:pointer;list-style:none}
+.account-usage summary::-webkit-details-marker{display:none}
+.account-usage summary::after{content:'⌄';margin-left:auto;color:var(--accent)}
+.account-usage[open] summary::after{content:'⌃'}
+.account-usage summary strong{font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.account-usage summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
+.account-usage-details{padding:8px 0 2px;max-width:100%;overflow-wrap:anywhere}
+.account-usage-details dl{display:flex;gap:8px 18px;flex-wrap:wrap;margin:0 0 7px}
+.account-usage-details dl>div{display:flex;gap:7px}.account-usage-details dt,.account-usage-details dd{margin:0}
+.account-usage-details p{margin:4px 0}.account-usage-details a{color:var(--accent);text-underline-offset:3px}
+.account-usage[data-stale=true] summary strong{color:inherit}
+@media(max-width:760px){.account-usage{font-size:10px;margin-top:8px}.account-usage summary{gap:3px 14px}}

@@ -1,0 +1,16 @@
+--- a/public_text.py
++++ b/public_text.py
+@@ -41,3 +41,13 @@
+     # remove Markdown wrappers and quoted filenames containing spaces as well.
+     return '\n'.join(line for line in content.splitlines()
+                      if not PRIVATE_REFERENCE.search(line)).strip()
++
++
++def clean_attachment_markers(content,files):
++    """Drop redundant opaque labels only when that exact file is attached."""
++    owned={f.get('id') for f in files if isinstance(f,dict)}
++    marker=re.compile(r'(?mi)^[ \t]*\[(?:VIDEO|IMAGE|AUDIO|FILE):[ \t]*([a-f0-9]{48})\][ \t]*$')
++    parts=re.split(r'(```[\s\S]*?```)',content)
++    for index in range(0,len(parts),2):
++        parts[index]=marker.sub(lambda m:'' if m.group(1) in owned else m.group(),parts[index])
++    return ''.join(parts).strip()

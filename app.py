@@ -28,11 +28,12 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field
-from public_text import PublicTextStream, public_final_text
+from public_text import PublicTextStream, public_final_text, clean_attachment_markers
 from image_references import remember_reference, carry_reference
 import features
 import local_ocr
 import context_usage
+import account_usage
 import account_tools
 import server_access
 import account_admin
@@ -114,6 +115,7 @@ account_tools.init()
 account_admin.init()
 personal_tools.init()
 application_agent.init()
+account_usage.init(DB)
 
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
@@ -484,6 +486,10 @@ def session_context(sid:str,request:Request):
     s=owned_session(sid,user(request)['id'])
     return context_usage.snapshot(HOME,s['native'])
 
+@app.get('/api/usage')
+def account_consumption(request:Request):
+    return account_usage.snapshot(sys.modules[__name__],user(request)['id'])
+
 @app.post('/api/sessions/{sid}/delete')
 async def delete_session(sid:str,request:Request):
     u=user(request);s=owned_session(sid,u['id'])
@@ -492,6 +498,7 @@ async def delete_session(sid:str,request:Request):
     deleting.add(sid)
     try:
         try:
+            await asyncio.to_thread(account_usage.sync,sys.modules[__name__],u['id'])
             with db() as c:
                 workers=[r[0] for r in c.execute('SELECT native FROM agent_runs WHERE parent_session=? AND owner=?',(sid,u['id']))]
                 worker_runs=[r[0] for r in c.execute('SELECT upstream_run FROM agent_runs WHERE parent_session=? AND owner=?',(sid,u['id']))]
@@ -1070,6 +1077,7 @@ async def chat(sid: str, payload: Chat, request: Request):
             known_files={f['id'] for f in artifacts}
             artifacts.extend(f for f in native_files if f['id'] not in known_files)
             artifacts=powerpoint_templates.final_artifacts(artifacts,payload.text)
+            final=clean_attachment_markers(final,artifacts)
             bind_image_reference(effective_native, u['id'], artifacts)
             final=await reply_language_guard.enforce(final,reply_language)
             stats['reply_language']=reply_language
@@ -1100,6 +1108,10 @@ async def chat(sid: str, payload: Chat, request: Request):
                         async with httpx.AsyncClient(timeout=15) as client:
                             await client.post(UPSTREAM+'/v1/runs/'+quote(native_run,safe='')+'/stop',headers=headers(sid),json={})
                     except Exception:log.warning('Could not stop interrupted native run')
+            try:
+                await asyncio.to_thread(account_usage.sync,sys.modules[__name__],u['id'])
+            except Exception:
+                log.warning('Account usage snapshot deferred; chat delivery preserved',exc_info=True)
             running.pop(sid, None)
             await q.put(None)
 
