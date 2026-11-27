@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const E=require('./static/simulator-engine-v3.js');
+const E=require('./static/simulator-engine-v4.js');
 const near=(a,b,relative=1e-9)=>assert.ok(Math.abs(a-b)<=Math.max(1e-12,Math.abs(b)*relative),`${a} != ${b}`);
 function cfg(extra={}){return {...E.DEFAULTS,context:0,output:1,thinking:0,prefix:0,
   attentionLayers:0,state:0,activationTraffic:0,computeExtra:0,overhead:0,bwEfficiency:100,computeEfficiency:100,
@@ -148,7 +148,7 @@ test('JSON round-trip preserves link configuration and rejects unknown enums and
   for(const bad of [{link:'unknown'},{topology:'<script>'},{algorithm:'magic'},{linkEfficiency:0},{linkHops:1.5},{contention:0},{hostBW:0}])assert.throws(()=>E.estimate(cfg(bad)));
 });
 test('catalogue is source-pinned, sorted, covers 28 families and deduplicates tied Qwen embeddings',()=>{
-  const C=require('./static/simulator-catalog-v3.js'),models=Object.values(C.models);
+  const C=require('./static/simulator-catalog-v4.js'),models=Object.values(C.models);
   assert.equal(models.length,168);assert.equal(Object.keys(E.MODELS).length,172);
   assert.equal(new Set(models.map(m=>m.family)).size,28);
   for(let i=0;i<models.length;i++){
@@ -212,4 +212,38 @@ test('all four locales translate static and dynamic messages, with consistent di
   for(const [lang,label]of [['en','Your configuration'],['es','Tu configuración'],['de','Deine Konfiguration'],['fr','Votre configuration']]){
     L.set(lang);assert.equal(L.t('Votre configuration'),label);assert.equal(chosen,lang);assert.ok(L.sample().length>400);
   }
+});
+test('Qwen 3.5 and 3.6 35B-A3B text profiles project without manual architecture opt-in',()=>{
+  for(const model of ['hf_qwen_qwen3_5_35b_a3b','hf_qwen_qwen3_6_35b_a3b']){
+    const m=E.MODELS[model],c={...E.DEFAULTS,...m,model,gpus:2};
+    assert.equal(m.limited,false);assert.equal(m.profile,'qwen35-hybrid-text');
+    const r=E.estimate(c);assert.equal(r.modelValid,true);assert.equal(r.feasible,true);assert.ok(r.start.tps>0);
+    const oneQ4=E.estimate({...c,bits:4,gpus:1});assert.equal(oneQ4.modelValid,true);assert.equal(oneQ4.feasible,true);
+    near(E.kvPerToken(c),20480);assert.equal(c.attentionLayers,10);
+    // A single MI210 still cannot fit this full BF16 checkpoint plus runtime.
+    assert.equal(E.estimate({...c,gpus:1}).feasible,false);
+  }
+});
+test('Qwen fixed recurrent state includes FP32 matrices and BF16 convolution history',()=>{
+  const m=E.MODELS.hf_qwen_qwen3_5_35b_a3b;
+  const expected=30*(32*128*128*4+8192*4*2);near(m.state*E.GiB,expected);
+  const a=E.estimate({...E.DEFAULTS,...m,model:'hf_qwen_qwen3_5_35b_a3b',gpus:2,context:4096});
+  const b=E.estimate({...a.config,context:32768}),batch=E.estimate({...a.config,batch:4});
+  near(a.memory.state,b.memory.state);near(batch.memory.state,a.memory.state*4);assert.ok(b.memory.kv>a.memory.kv);
+});
+test('saved Qwen catalogue defaults migrate without resetting GPU, precision or user overrides',()=>{
+  const model='hf_qwen_qwen3_5_35b_a3b',m=E.MODELS[model];
+  const old={...E.DEFAULTS,...m,...m.legacyDefaults,model,gpus:2,bits:4,context:16384},snapshot=JSON.stringify(old);
+  const migrated=E.migrateSaved(old);near(migrated.state,m.state);near(migrated.active,m.active);near(migrated.shared,m.shared);
+  assert.equal(migrated.gpus,2);assert.equal(migrated.bits,4);assert.equal(migrated.context,16384);assert.equal(JSON.stringify(old),snapshot);
+  const edited={...old,state:1};assert.equal(E.migrateSaved(edited),edited);
+  const customShape={...old,layers:41};assert.equal(E.migrateSaved(customShape),customShape);
+});
+test('the repair changes only the two reviewed catalogue profiles; unsupported architectures keep their guard',()=>{
+  const before=require('./static/simulator-catalog-v3.js').models,after=require('./static/simulator-catalog-v4.js').models;
+  const reviewed=new Set(['hf_qwen_qwen3_5_35b_a3b','hf_qwen_qwen3_6_35b_a3b']);
+  assert.deepEqual(Object.keys(before),Object.keys(after));
+  for(const [id,m]of Object.entries(before))if(!reviewed.has(id))assert.deepEqual(after[id],m,id);
+  assert.equal(Object.values(after).filter(m=>m.limited).length,81);
+  const model='hf_ovhaillm_olala_v1_0_mini_7a1b';assert.equal(E.estimate({...E.DEFAULTS,...E.MODELS[model],model}).modelValid,false);
 });

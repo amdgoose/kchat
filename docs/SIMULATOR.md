@@ -9,13 +9,13 @@ same preference, and storage events synchronize changes from other KChat tabs.
 
 ## Files and checks
 
-- `static/simulator-engine-v3.js`: pure, dependency-free estimator (browser / CommonJS).
-- `static/simulator-catalog-v3.js`: source-pinned public model catalogue.
+- `static/simulator-engine-v4.js`: pure, dependency-free estimator (browser / CommonJS).
+- `static/simulator-catalog-v4.js`: source-pinned public model catalogue.
 - `static/simulator-locale-data-v3.js`, `static/simulator-locale-v3.js`: local translations.
-- `static/simulator-v3.js`: form validation, filters, SVG charts, JSON import/export, timed demos.
+- `static/simulator-v4.js`: form validation, filters, SVG charts, JSON import/export, timed demos.
 - `static/simulator.html`, `static/simulator.css`: standalone responsive page.
 - `static/simulator-nav.css`: scoped addition to the existing chat header.
-- `test_simulator.cjs`: `node --test test_simulator.cjs` (39 tests).
+- `test_simulator.cjs`: `node --test test_simulator.cjs` (43 tests).
 - `qa/build_simulator_catalog.py`: regenerate the catalogue from the public source
   snapshot `qa/simulator-catalog-sources.json`; no model weights are needed.
 
@@ -134,7 +134,7 @@ MoE active/shared counts are editable approximations derived from expert matrice
 not published benchmark claims. Full checkpoints can include auxiliary prediction
 weights; these entries require explicit approximate projection opt-in.
 
-83 of the added entries are marked specialized (◇). By default their throughput,
+81 of the added entries are marked specialized (◇). By default their throughput,
 TTFT and roofline projections are withheld. Memory shows only the minimum from
 resident weights plus reserve, excluding unmodeled cache/state. The user can
 explicitly enable a generic approximation. Changing precision alone retains this
@@ -156,9 +156,43 @@ generation time. It is not directly comparable with initial-context decode.
 A measured 60 tok/s end-to-end rate must not be silently fitted as decode speed.
 Use a matching decode measurement to infer apparent efficiency.
 
-39 unit checks retain the V2 physics and migration tests, adding catalogue/source
+43 unit checks retain the V2 physics and migration tests, adding catalogue/source
 integrity, tied embeddings, architecture opt-in, mixed local/global cache, MLA
 replication, dense GPU ceilings and four-language dictionaries. Browser QA covers
 filters, all new GPUs, four languages at 375/390/768/1440 px, persistence, cross-tab
 sync, charts, timed demos, imports/exports and the production CSP. The standing
 KChat portrait/video/PDF/WhatsApp/language regression is run after deployment.
+
+## Known Qwen hybrid profiles (V4)
+
+The expanded catalogue incorrectly blocked Qwen3.5-35B-A3B and Qwen3.6-35B-A3B
+even though the legacy KChat preset already projected this decoder. These two
+reviewed profiles now show text-only analytical throughput without manual opt-in.
+The override validates the source configuration's 40-layer structure: ten global
+attention layers and thirty Gated DeltaNet layers, with the expected head/expert
+dimensions. Other catalogue profiles, including Olala, retain their existing
+architecture guard.
+
+Fixed per-sequence state estimates thirty FP32 recurrent matrices of shape
+32 × 128 × 128 plus BF16 convolution history of shape 8192 × 4. This gives
+0.0604248046875 GiB. It is independent of context length and scales with batch;
+only the ten global-attention layers accumulate growing KV cache. The 2B shared
+weight hypothesis is retained from the legacy preset; active weight traffic is
+derived consistently from the stored total and 8-of-256 expert routing. These
+remain editable analytical assumptions, with no new hardware measurements.
+
+All checkpoint weights still count toward residency. Vision-encoder prefill,
+MTP/speculative decoding and kernel-specific recurrent operation costs are not
+claimed to be accurately modeled. A full BF16 checkpoint still exceeds one
+MI210's capacity with runtime overhead; Q4 or two MI210s can yield a feasible
+scenario. Architecture support and memory feasibility are checked separately.
+
+Saved/imported V3 configurations that still contain these profiles' original
+state/active/shared defaults receive the corrected defaults, provided their
+architectural shape is unchanged. GPU count, precision, context and manual model
+overrides are retained. The JSON schema stays V3; unique V4 script URLs prevent
+mixed engine/UI loads, and legacy V1–V3 assets remain available.
+
+Source configurations: [Qwen3.5-35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B/blob/2508b2437e382c605eb0fc52b83f5545960f6b4a/config.json),
+[Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/345d467b117d1fd5eda9b879a5988de9ae5f47a7/config.json).
+Reference implementation: [Transformers Qwen3.5](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3_5/modeling_qwen3_5.py).

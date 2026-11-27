@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--sources',type=Path,default=ROOT/'simulator-catalog-sources.json')
-parser.add_argument('--output',type=Path,default=ROOT.parent/'static/simulator-catalog-v3.js')
+parser.add_argument('--output',type=Path,default=ROOT.parent/'static/simulator-catalog-v4.js')
 parser.add_argument('--audit',type=Path)
 args=parser.parse_args()
 rows=json.loads(args.sources.read_text(encoding='utf-8'))
@@ -100,10 +100,27 @@ for row in rows:
     if model['attentionLayers']+model['localLayers']>layers:
         model['attentionLayers']=layers;model['localLayers']=0;model['limited']=True
         model['limitation']='Couches de prédiction auxiliaires ou structure de cache à vérifier.'
+    # These two checkpoints share the already-supported KChat 35B-A3B decoder.
+    # A blanket hybrid/multimodal exclusion must not disable its text projection.
+    # Keep all checkpoint weights resident, but estimate text decode only; vision
+    # prefill, MTP/speculation and kernel-specific GDN costs remain uncalibrated.
+    known_qwen=repo in {'Qwen/Qwen3.5-35B-A3B','Qwen/Qwen3.6-35B-A3B'}
+    shape=(layers,full,local,heads,kv,dim,exp,selected,
+           t.get('linear_num_key_heads'),t.get('linear_num_value_heads'),
+           t.get('linear_key_head_dim'),t.get('linear_value_head_dim'),t.get('linear_conv_kernel_dim'))
+    if known_qwen and kind=='qwen3_5_moe_text' and shape==(40,10,0,16,2,256,256,8,16,32,128,128,4) and layerTypes.count('linear_attention')==30:
+        old={k:model[k] for k in ['state','active','shared']}
+        # GDN FP32 recurrent matrix + BF16 convolution history per linear layer.
+        state_bytes=30*(32*128*128*4+(2*16*128+32*128)*4*2)
+        shared=2.0 # Same editable shared-weight hypothesis as the legacy preset.
+        model.update(state=state_bytes/2**30,shared=shared,active=round(shared+(params-shared)*selected/exp,6),limited=False,
+          profile='qwen35-hybrid-text',legacyDefaults=old,
+          activeSource='Hypothèse du préréglage Qwen existant ; modifiable.',
+          limitation='Qwen hybride : 10 couches à attention globale sur 40. Les 2B partagés et 0,06 Gio d’état par séquence sont des hypothèses modifiables, pas des mesures de KChat. Modèle multimodal : séparation des poids encodeur/décodeur et caches spécifiques à vérifier.')
     MODELS[identifier]=model
     audit.append({'id':identifier,'repo':repo,'revision':row.get('sha'),'deduplicated_embedding_parameters':row.get('tied_embedding_count',0),
       'config_available':bool(cfg),'limited':model['limited'],'reason':model['limitation']})
-out={'version':3,'checked':'2026-11-27','models':dict(sorted(MODELS.items(),key=lambda kv:kv[1]['params']))}
+out={'version':4,'checked':'2026-11-27','models':dict(sorted(MODELS.items(),key=lambda kv:kv[1]['params']))}
 script='/* Official-source catalogue snapshot. No weights or private data. */\n(function(r){\n  const data='+json.dumps(out,ensure_ascii=False,separators=(',',':'))+';\n  if(typeof module===\'object\'&&module.exports)module.exports=data;else r.KChatSimulatorCatalog=data;\n})(globalThis);\n'
 args.output.write_bytes(script.encode('utf-8'))
 if args.audit:args.audit.write_text(json.dumps(audit,ensure_ascii=False,indent=2),encoding='utf-8')
