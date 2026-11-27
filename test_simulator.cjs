@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const E=require('./static/simulator-engine-v2.js');
+const E=require('./static/simulator-engine-v3.js');
 const near=(a,b,relative=1e-9)=>assert.ok(Math.abs(a-b)<=Math.max(1e-12,Math.abs(b)*relative),`${a} != ${b}`);
 function cfg(extra={}){return {...E.DEFAULTS,context:0,output:1,thinking:0,prefix:0,
   attentionLayers:0,state:0,activationTraffic:0,computeExtra:0,overhead:0,bwEfficiency:100,computeEfficiency:100,
@@ -146,4 +146,70 @@ test('JSON round-trip preserves link configuration and rejects unknown enums and
   const r=E.estimate(cfg({...E.LINKS.xgmi_mi210,link:'xgmi_mi210',gpus:4,algorithm:'tree',topology:'host',hostBW:40}));
   const again=E.estimate(JSON.parse(JSON.stringify(r.config)));near(again.start.seconds,r.start.seconds);assert.equal(again.config.topology,'host');
   for(const bad of [{link:'unknown'},{topology:'<script>'},{algorithm:'magic'},{linkEfficiency:0},{linkHops:1.5},{contention:0},{hostBW:0}])assert.throws(()=>E.estimate(cfg(bad)));
+});
+test('catalogue is source-pinned, sorted, covers 28 families and deduplicates tied Qwen embeddings',()=>{
+  const C=require('./static/simulator-catalog-v3.js'),models=Object.values(C.models);
+  assert.equal(models.length,168);assert.equal(Object.keys(E.MODELS).length,172);
+  assert.equal(new Set(models.map(m=>m.family)).size,28);
+  for(let i=0;i<models.length;i++){
+    const m=models[i];assert.match(m.revision,/^[0-9a-f]{40}$/);assert.ok(m.source.includes('/'+m.revision+'/'));
+    if(i)assert.ok(m.params>=models[i-1].params);
+  }
+  near(E.MODELS.hf_qwen_qwen3_0_6b.params,.59605);
+  near(E.MODELS.hf_qwen_qwen3_1_7b.params,1.720575);
+  for(const family of ['Mistral','Olala / OVH','DeepSeek','Qwen','GLM','Kimi','EXAONE','Sarvam'])assert.ok(models.some(m=>m.family===family),family);
+});
+test('specialized and auxiliary-prediction architectures require explicit projection opt-in',()=>{
+  for(const model of ['hf_ovhaillm_olala_v1_0_mini_7a1b','hf_deepseek_ai_deepseek_v3']){
+    const c={...E.DEFAULTS,...E.MODELS[model],model};assert.equal(E.estimate(c).modelValid,false);
+    assert.equal(E.estimate({...c,bits:4}).modelValid,false);
+    assert.equal(E.estimate({...c,allowApproximation:1}).modelValid,true);
+  }
+});
+test('mixed global/local caches saturate only the local layers',()=>{
+  const c=cfg({layers:32,attentionLayers:8,localLayers:24,localWindow:1024});
+  const width=2*c.kvHeads*c.headDim*c.kvBits/8;
+  near(E.kvAtContext(c,512),width*32*512);
+  near(E.kvAtContext(c,8192),width*(8*8192+24*1024));
+  assert.throws(()=>E.normalize({...c,localLayers:25},true));
+});
+test('MLA latent KV replicates across TP and unequal value width changes attention FLOPs',()=>{
+  const c=cfg({layers:32,attentionLayers:32,kvElements:576,kvReplicated:1,context:1024,gpus:4});
+  near(E.kvAtContext(c,1024),576*2*32*1024);near(E.kvDivisor(c),1);
+  const r=E.estimate(c);near(r.memory.perGPU,r.memory.weights/4+r.memory.kv);
+  const a=E.step({...c,headDim:192,valueDim:128},1024),b=E.step({...c,headDim:192,valueDim:192},1024);
+  near(b.flops-a.flops,2*c.heads*64*32*1024);
+});
+test('new GPU ceilings use dense compute, shared RAM reserves and one-way Blackwell links',()=>{
+  assert.equal(Object.keys(E.GPUS).length,12);
+  for(const [gpu,bw,compute,memory] of [['mi325x',6000,1307.4,256],['r9700',640,191,32],['strix_halo',256,60,128],['gorgon_halo',273,61,192],['b200',7700,2250,180],['b300',7700,2250,270]]){
+    near(E.GPUS[gpu].bandwidth,bw);near(E.GPUS[gpu].compute,compute);near(E.GPUS[gpu].memory,memory);
+  }
+  near(E.GPUS.strix_halo.reserve,32);near(E.GPUS.gorgon_halo.reserve,48);
+  for(const gpu of ['strix_halo','gorgon_halo'])assert.equal(E.estimate(cfg({...E.GPUS[gpu],gpu,gpus:2})).link.valid,false);
+  near(E.LINKS.nvswitch_blackwell.communicationBW,900);
+  assert.equal(E.estimate(cfg({...E.GPUS.b300,...E.LINKS.nvswitch_blackwell,gpu:'b300',link:'nvswitch_blackwell',gpus:2})).link.valid,true);
+});
+test('new fields preserve the V2 default estimate exactly',()=>{
+  const V2=require('./static/simulator-engine-v2.js');
+  for(const model of ['llama8q4','llama8bf16','llama70q4','qwen35']){
+    const c={...V2.DEFAULTS,...V2.MODELS[model],model,gpus:2};
+    const before=V2.estimate(c),after=E.estimate(c);
+    for(const key of ['ttft','e2e','averageTps'])near(after[key],before[key]);
+    near(after.memory.perGPU,before.memory.perGPU);
+  }
+});
+test('all four locales translate static and dynamic messages, with consistent dictionary rows',()=>{
+  const rows=require('./static/simulator-locale-data-v3.js'),seen=new Map();
+  assert.ok(rows.length>400);
+  for(const row of rows){assert.equal(row.length,4);assert.ok(row.every(s=>s.trim()));if(seen.has(row[0]))assert.deepEqual(row,seen.get(row[0]));seen.set(row[0],row);}
+  const fs=require('node:fs'),vm=require('node:vm');let chosen='en';
+  const context={KChatSimLexicon:rows,localStorage:{getItem:()=>chosen,setItem:(k,v)=>{assert.equal(k,'kchat-language');chosen=v;}},
+    document:{addEventListener(){},documentElement:{},getElementById(){},dispatchEvent(){},body:{nodeType:1},createTreeWalker:()=>({nextNode:()=>null})},
+    NodeFilter:{SHOW_TEXT:4},CustomEvent:class{},addEventListener(){}};
+  context.window=context;vm.createContext(context);vm.runInContext(fs.readFileSync(require.resolve('./static/simulator-locale-v3.js'),'utf8'),context);
+  const L=context.KChatSimLocale;assert.equal(L.lang,'en');assert.equal(L.t('Votre configuration'),'Your configuration');
+  for(const [lang,label]of [['en','Your configuration'],['es','Tu configuración'],['de','Deine Konfiguration'],['fr','Votre configuration']]){
+    L.set(lang);assert.equal(L.t('Votre configuration'),label);assert.equal(chosen,lang);assert.ok(L.sample().length>400);
+  }
 });

@@ -2,16 +2,22 @@
 
 Public route: `/simulator` (also `/simulator/`). Navigation is beside the current
 conversation title. No inference request is sent: all computation is local to the
-browser and independent of accounts and model services. The first version is in
-French; the KChat navigation label follows its existing four-language UI.
+browser and independent of accounts and model services. The page follows KChat's
+`kchat-language` preference (French, English, Spanish, German), including charts,
+help, warnings, number formatting and sample text. Its language picker updates the
+same preference, and storage events synchronize changes from other KChat tabs.
 
 ## Files and checks
 
-- `static/simulator-engine-v2.js`: pure, dependency-free estimator (browser / CommonJS).
-- `static/simulator-v2.js`: form validation, SVG charts, JSON import/export, timed demos.
+- `static/simulator-engine-v3.js`: pure, dependency-free estimator (browser / CommonJS).
+- `static/simulator-catalog-v3.js`: source-pinned public model catalogue.
+- `static/simulator-locale-data-v3.js`, `static/simulator-locale-v3.js`: local translations.
+- `static/simulator-v3.js`: form validation, filters, SVG charts, JSON import/export, timed demos.
 - `static/simulator.html`, `static/simulator.css`: standalone responsive page.
 - `static/simulator-nav.css`: scoped addition to the existing chat header.
-- `test_simulator.cjs`: `node --test test_simulator.cjs`.
+- `test_simulator.cjs`: `node --test test_simulator.cjs` (39 tests).
+- `qa/build_simulator_catalog.py`: regenerate the catalogue from the public source
+  snapshot `qa/simulator-catalog-sources.json`; no model weights are needed.
 
 Physics tests cover the 5 GB / MI210 limit (320 tok/s ideal, 224 at 70% memory
 efficiency), GQA cache sizing, batching, compute limits, MoE expert union versus
@@ -33,8 +39,11 @@ The KV sharding factor is capped at the KV head count; excess GPUs replicate KV.
 
 MoE expert union assumes independent uniform routing. The Qwen preset uses 10
 full-attention layers out of 40; its shared-weight count and fixed recurrent state
-are editable estimates, not measurements. Other recurrent, MLA or looped models
-require model-specific extensions. Neither the scheduler nor individual kernels
+are editable estimates, not measurements. Classic MLA can use an explicit latent
+cache width replicated across TP GPUs, with distinct QK and V head dimensions.
+Mixed global/local layers use separate cache spans. Specialized recurrent,
+compressed, shared, indexed or auxiliary-prediction architectures still require
+model-specific extensions. Neither the scheduler nor individual kernels
 are simulated, so a whole-model roofline is optimistic.
 
 Prefill is a coarse causal-attention/weight-traffic model with editable chunk size,
@@ -48,7 +57,7 @@ Observed / ideal gives an overall apparent efficiency, not a unique memory or
 compute efficiency. Values over 100% are retained and explained: assumptions may
 be wrong or caching/speculative decoding may change the workload.
 
-The animated comparison uses prewritten French text and illustrative fragments,
+The animated comparison uses prewritten text in the selected language and illustrative fragments,
 not an actual tokenizer. It uses elapsed animation time, supports pause/reset and
 pauses when the tab is hidden. It never starts automatically or calls an AI API.
 The JSON format is versioned, size-limited and validated with the same numeric
@@ -97,12 +106,59 @@ Single-GPU results are independent of interconnect settings. An infeasible
 single-GPU model has no fabricated speedup ratio. GPU scaling does not model
 pipeline parallel, replicated inference workers or mixed multi-domain links.
 
-Configuration export is now V2; V1 imports and saved settings migrate with 100%
+Configuration export is now V3; V1 imports and saved settings migrate with 100%
 link efficiency, one hop and ring collectives so old manual useful-bandwidth
 inputs retain their previous predictions. New preset selection is always explicit.
-The V2 scripts have distinct URLs. Deploy them before replacing the HTML so
-in-flight V1 page loads continue to use the unchanged V1 engine and UI scripts.
+V2 imports preserve their link settings. The V3 scripts have distinct URLs. Deploy
+all new assets before replacing the HTML; retain the unchanged V1 and V2 scripts
+for in-flight page loads. No model-service or web-service restart is required.
 
 Additional tests cover directionality, topology cost, fixed latency, contention,
 single-GPU invariance, bridge limits, unsupported PCIe generation, host staging,
 prefill chunk latency, old-config migration and cases where extra GPUs are slower.
+
+## Expanded catalogue and localization (V3, checked 2026-11-27)
+
+172 entries across 28 families, sorted by resident parameter count, with text,
+family and size filters. This is a broad selection, not an exhaustive inventory.
+Includes Olala / OVH, Mistral, Qwen, DeepSeek, GLM, Kimi, MiniMax, Hunyuan, ERNIE,
+Step, Seed, InternLM, Yi, Baichuan, EXAONE, Solar, Sarvam, LLM-jp, Llama, Gemma,
+Phi, SmolLM, Granite, OLMo, Nemotron, Liquid, GPT-OSS and Falcon.
+
+Official HF configuration URLs are pinned to commit SHAs. Parameter counts use
+official safetensors metadata. Tied embedding aliases are subtracted only when
+both tensor names were verified in the safetensors header/index (Qwen3 0.6B/1.7B).
+Verification reads metadata and bounded HTTP Range headers, never weight payloads.
+Gated configurations that were inaccessible remain metadata-only entries.
+MoE active/shared counts are editable approximations derived from expert matrices,
+not published benchmark claims. Full checkpoints can include auxiliary prediction
+weights; these entries require explicit approximate projection opt-in.
+
+83 of the added entries are marked specialized (◇). By default their throughput,
+TTFT and roofline projections are withheld. Memory shows only the minimum from
+resident weights plus reserve, excluding unmodeled cache/state. The user can
+explicitly enable a generic approximation. Changing precision alone retains this
+guard. Support for kernels, quantization formats and software must be verified.
+
+12 GPU profiles, adding MI325X, Radeon AI PRO R9700, Strix Halo, Gorgon Halo,
+B200 HGX and B300 HGX. R9700 uses 191 TFLOPS FP16 dense matrix compute, not its
+sparse figure. Halo profiles count GPU FP16 compute, never NPU TOPS; memory is
+shared CPU/GPU RAM, with illustrative 32/48 GiB reserves to adjust to actual UMA/OS
+allocation. Multi-APU network clusters are outside this PCIe/NVLink model.
+B200/B300 are HGX scenarios (180/270 usable GiB, 7.7 TB/s, 2250 dense BF16 TFLOPS),
+not GB300 NVL72. Exposed capacity depends on SKU/ECC; use the actual available
+capacity. Blackwell NVLink 5 uses 900 GB/s per-direction per-GPU fabric injection,
+not the 1.8 TB/s bidirectional sum. Every profile links to its official source.
+
+All results are explicitly labeled uncalibrated analytical projections. KChat's
+response footer includes prefill, possible reasoning, tools, queue/network and
+generation time. It is not directly comparable with initial-context decode.
+A measured 60 tok/s end-to-end rate must not be silently fitted as decode speed.
+Use a matching decode measurement to infer apparent efficiency.
+
+39 unit checks retain the V2 physics and migration tests, adding catalogue/source
+integrity, tied embeddings, architecture opt-in, mixed local/global cache, MLA
+replication, dense GPU ceilings and four-language dictionaries. Browser QA covers
+filters, all new GPUs, four languages at 375/390/768/1440 px, persistence, cross-tab
+sync, charts, timed demos, imports/exports and the production CSP. The standing
+KChat portrait/video/PDF/WhatsApp/language regression is run after deployment.
