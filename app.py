@@ -1158,6 +1158,12 @@ admin_accounts.register(sys.modules[__name__])
 native_windows_api.register(sys.modules[__name__])
 app.mount('/static', StaticFiles(directory=BASE / 'static'), name='static')
 
+@app.get('/simulator', include_in_schema=False)
+@app.get('/simulator/', include_in_schema=False)
+def simulator():
+    # Public, read-only calculator; all estimates run in the user's browser.
+    return FileResponse(BASE / 'static/simulator.html', media_type='text/html')
+
 @app.get('/')
 def index():
     return FileResponse(BASE / 'static/index.html', media_type='text/html')

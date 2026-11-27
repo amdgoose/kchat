@@ -1,6 +1,8 @@
 'use strict';
 // UI strings only. Conversation text, document names and user data are never translated by this layer.
 const UI_STRINGS = {
+ 'Simulateur':['Simulator','Simulador','Simulator'],
+ 'Simulateur de performance (nouvel onglet)':['Performance simulator (new tab)','Simulador de rendimiento (nueva pestaña)','Leistungssimulator (neuer Tab)'],
  'Supprimer la conversation':['Delete conversation','Eliminar conversación','Unterhaltung löschen'],
  'Supprimer cette conversation ?':['Delete this conversation?','¿Eliminar esta conversación?','Diese Unterhaltung löschen?'],
  'Cette suppression est définitive. Les fichiers de ta bibliothèque sont conservés.':['This deletion is permanent. Files in your library are kept.','Esta eliminación es definitiva. Se conservan los archivos de tu biblioteca.','Diese Löschung ist endgültig. Dateien in deiner Bibliothek bleiben erhalten.'],

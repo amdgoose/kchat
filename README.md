@@ -4,6 +4,8 @@ KChat is a private, multi-user web interface powered by **Hermes Agent**. This r
 
 ## Features
 
+- Public, browser-only LLM performance simulator at `/simulator`: editable model/GPU parameters, VRAM validation, roofline/context/batch charts, observed-efficiency comparison and timed text examples. See [the simulator method](docs/SIMULATOR.md).
+
 - Continuous LTX + FilmCraft videos up to 140 seconds, original-image guidance for speaking clips, relaxed speech and recoverable previews. Content quality is reviewed by the user. See [the November video update](docs/VIDEO-2026-11.md).
 
 - Rust Windows x86_64 cross-compilation with separate .exe ZIPs, DLL checks, and explicit build-versus-execution validation reports.
@@ -64,6 +66,7 @@ PYTHONPATH=/path/to/hermes-agent python -m unittest discover -p 'test_*.py'
 python -m unittest discover -s deploy -p 'test_*.py'
 node test_frontend.cjs
 node test_markdown.cjs
+node --test test_simulator.cjs
 ```
 
 Backend tests use a temporary database and mocked delivery transports. Live checks on the reference server also covered two independent accounts, two sub-agents, file handling, a scheduled task executed after a service restart, recurring tasks, and cancellation.
