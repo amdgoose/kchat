@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const E=require('./static/simulator-engine-v4.js');
+const E=require('./static/simulator-engine-v5.js');
 const near=(a,b,relative=1e-9)=>assert.ok(Math.abs(a-b)<=Math.max(1e-12,Math.abs(b)*relative),`${a} != ${b}`);
 function cfg(extra={}){return {...E.DEFAULTS,context:0,output:1,thinking:0,prefix:0,
   attentionLayers:0,state:0,activationTraffic:0,computeExtra:0,overhead:0,bwEfficiency:100,computeEfficiency:100,
@@ -159,11 +159,14 @@ test('catalogue is source-pinned, sorted, covers 28 families and deduplicates ti
   near(E.MODELS.hf_qwen_qwen3_1_7b.params,1.720575);
   for(const family of ['Mistral','Olala / OVH','DeepSeek','Qwen','GLM','Kimi','EXAONE','Sarvam'])assert.ok(models.some(m=>m.family===family),family);
 });
-test('specialized and auxiliary-prediction architectures require explicit projection opt-in',()=>{
+test('specialized and auxiliary-prediction architectures project automatically with warnings',()=>{
   for(const model of ['hf_ovhaillm_olala_v1_0_mini_7a1b','hf_deepseek_ai_deepseek_v3']){
-    const c={...E.DEFAULTS,...E.MODELS[model],model};assert.equal(E.estimate(c).modelValid,false);
-    assert.equal(E.estimate({...c,bits:4}).modelValid,false);
-    assert.equal(E.estimate({...c,allowApproximation:1}).modelValid,true);
+    const c={...E.DEFAULTS,...E.MODELS[model],model};
+    for(const allowApproximation of [0,1]){
+      const r=E.estimate({...c,allowApproximation});assert.equal(r.modelValid,true);assert.equal(r.approximate,true);
+      assert.equal(r.config.allowApproximation,1);assert.ok(r.start.tps>0);
+      assert.ok(r.warnings.some(w=>w.startsWith('Estimation approximative')));
+    }
   }
 });
 test('mixed global/local caches saturate only the local layers',()=>{
@@ -200,7 +203,7 @@ test('new fields preserve the V2 default estimate exactly',()=>{
   }
 });
 test('all four locales translate static and dynamic messages, with consistent dictionary rows',()=>{
-  const rows=require('./static/simulator-locale-data-v3.js'),seen=new Map();
+  const rows=require('./static/simulator-locale-data-v5.js'),seen=new Map();
   assert.ok(rows.length>400);
   for(const row of rows){assert.equal(row.length,4);assert.ok(row.every(s=>s.trim()));if(seen.has(row[0]))assert.deepEqual(row,seen.get(row[0]));seen.set(row[0],row);}
   const fs=require('node:fs'),vm=require('node:vm');let chosen='en';
@@ -239,11 +242,43 @@ test('saved Qwen catalogue defaults migrate without resetting GPU, precision or 
   const edited={...old,state:1};assert.equal(E.migrateSaved(edited),edited);
   const customShape={...old,layers:41};assert.equal(E.migrateSaved(customShape),customShape);
 });
-test('the repair changes only the two reviewed catalogue profiles; unsupported architectures keep their guard',()=>{
+test('the Qwen repair changes only two catalogue profiles; partial architectures retain coverage metadata',()=>{
   const before=require('./static/simulator-catalog-v3.js').models,after=require('./static/simulator-catalog-v4.js').models;
   const reviewed=new Set(['hf_qwen_qwen3_5_35b_a3b','hf_qwen_qwen3_6_35b_a3b']);
   assert.deepEqual(Object.keys(before),Object.keys(after));
   for(const [id,m]of Object.entries(before))if(!reviewed.has(id))assert.deepEqual(after[id],m,id);
   assert.equal(Object.values(after).filter(m=>m.limited).length,81);
-  const model='hf_ovhaillm_olala_v1_0_mini_7a1b';assert.equal(E.estimate({...E.DEFAULTS,...E.MODELS[model],model}).modelValid,false);
+  const model='hf_ovhaillm_olala_v1_0_mini_7a1b',r=E.estimate({...E.DEFAULTS,...E.MODELS[model],model});assert.equal(r.modelValid,true);assert.equal(r.approximate,true);
+});
+test('every catalogue entry yields finite positive projections on MI210, including old opt-out saves',()=>{
+  let approximate=0,minimal=0;
+  for(const [model,m]of Object.entries(E.MODELS)){
+    const r=E.estimate({...E.DEFAULTS,...m,...E.GPUS.mi210,model,gpu:'mi210',gpus:1,allowApproximation:0});
+    assert.equal(r.modelValid,true,model);
+    for(const value of [r.start.tps,r.start.seconds,r.ttft,r.e2e,r.memory.perGPU])assert.ok(Number.isFinite(value)&&value>0,model);
+    if(m.limited){approximate++;assert.equal(r.approximate,true);assert.ok(r.warnings.some(w=>w.includes('Estimation approximative')));}
+    else assert.equal(r.approximate,false,model);
+    if(r.coverage==='minimal'){minimal++;assert.ok(r.warnings.some(w=>w.includes('Estimation très approximative')));}
+    assert.ok(!r.warnings.some(w=>w.includes('débit non modélisé')),model);
+  }
+  assert.equal(approximate,81);assert.ok(minimal>0);
+});
+test('warning-only architecture handling preserves every V4 mathematical projection',()=>{
+  const V4=require('./static/simulator-engine-v4.js');
+  for(const [model,m]of Object.entries(E.MODELS)){
+    const c={...E.DEFAULTS,...m,model,gpus:2},before=V4.estimate(c),after=E.estimate(c);
+    near(after.start.tps,before.start.tps);near(after.memory.perGPU,before.memory.perGPU);near(after.ttft,before.ttft);
+  }
+});
+test('Olala remains a MoE with source-pinned defaults and an immediate indicative TPS estimate',()=>{
+  const model='hf_ovhaillm_olala_v1_0_mini_7a1b',m=E.MODELS[model],r=E.estimate({...E.DEFAULTS,...m,model});
+  assert.equal(m.architecture,'moe');assert.equal(m.experts,256);assert.equal(m.selected,6);near(m.active,1);
+  assert.equal(r.coverage,'partial');assert.equal(r.approximate,true);assert.equal(r.feasible,true);assert.ok(r.start.tps>0);
+  assert.ok(r.warnings.some(w=>w===m.limitation));assert.match(m.source,/\/blob\/[0-9a-f]{40}\/config.json$/);
+});
+test('theoretical estimates never erase memory, context or link feasibility failures',()=>{
+  for(const changes of [{memory:1},{maxContext:16},{gpus:2,gpu:'mi210',...E.LINKS.nvlink_bridge,link:'nvlink_bridge'}]){
+    const r=E.estimate({...E.DEFAULTS,...changes});assert.ok(r.start.tps>0);assert.equal(r.modelValid,true);
+    assert.equal(r.feasible&&r.contextValid&&r.link.valid,false);assert.ok(r.warnings.length>0);
+  }
 });

@@ -9,13 +9,13 @@ same preference, and storage events synchronize changes from other KChat tabs.
 
 ## Files and checks
 
-- `static/simulator-engine-v4.js`: pure, dependency-free estimator (browser / CommonJS).
+- `static/simulator-engine-v5.js`: pure, dependency-free estimator (browser / CommonJS).
 - `static/simulator-catalog-v4.js`: source-pinned public model catalogue.
-- `static/simulator-locale-data-v3.js`, `static/simulator-locale-v3.js`: local translations.
-- `static/simulator-v4.js`: form validation, filters, SVG charts, JSON import/export, timed demos.
+- `static/simulator-locale-data-v5.js`, `static/simulator-locale-v3.js`: local translations.
+- `static/simulator-v5.js`: form validation, filters, SVG charts, JSON import/export, timed demos.
 - `static/simulator.html`, `static/simulator.css`: standalone responsive page.
 - `static/simulator-nav.css`: scoped addition to the existing chat header.
-- `test_simulator.cjs`: `node --test test_simulator.cjs` (43 tests).
+- `test_simulator.cjs`: `node --test test_simulator.cjs` (47 tests).
 - `qa/build_simulator_catalog.py`: regenerate the catalogue from the public source
   snapshot `qa/simulator-catalog-sources.json`; no model weights are needed.
 
@@ -132,13 +132,15 @@ Verification reads metadata and bounded HTTP Range headers, never weight payload
 Gated configurations that were inaccessible remain metadata-only entries.
 MoE active/shared counts are editable approximations derived from expert matrices,
 not published benchmark claims. Full checkpoints can include auxiliary prediction
-weights; these entries require explicit approximate projection opt-in.
+weights; these entries carry an explicit approximation warning.
 
-81 of the added entries are marked specialized (◇). By default their throughput,
-TTFT and roofline projections are withheld. Memory shows only the minimum from
-resident weights plus reserve, excluding unmodeled cache/state. The user can
-explicitly enable a generic approximation. Changing precision alone retains this
-guard. Support for kernels, quantization formats and software must be verified.
+81 of the added entries have partial architecture coverage (◇). Throughput,
+TTFT, roofline, memory and observed-efficiency estimates are available by default,
+with adjacent warnings that cache, state, active parameters and non-matrix costs
+may be incomplete. Thirteen metadata-only entries have a stronger very-rough
+estimate warning because their architectural configuration was unavailable.
+Changing precision alone retains coverage warnings. Support for kernels,
+quantization formats and software must still be verified.
 
 12 GPU profiles, adding MI325X, Radeon AI PRO R9700, Strix Halo, Gorgon Halo,
 B200 HGX and B300 HGX. R9700 uses 191 TFLOPS FP16 dense matrix compute, not its
@@ -156,8 +158,8 @@ generation time. It is not directly comparable with initial-context decode.
 A measured 60 tok/s end-to-end rate must not be silently fitted as decode speed.
 Use a matching decode measurement to infer apparent efficiency.
 
-43 unit checks retain the V2 physics and migration tests, adding catalogue/source
-integrity, tied embeddings, architecture opt-in, mixed local/global cache, MLA
+47 unit checks retain the V2 physics and migration tests, adding catalogue/source
+integrity, tied embeddings, automatic warning-only projections, mixed local/global cache, MLA
 replication, dense GPU ceilings and four-language dictionaries. Browser QA covers
 filters, all new GPUs, four languages at 375/390/768/1440 px, persistence, cross-tab
 sync, charts, timed demos, imports/exports and the production CSP. The standing
@@ -170,8 +172,8 @@ even though the legacy KChat preset already projected this decoder. These two
 reviewed profiles now show text-only analytical throughput without manual opt-in.
 The override validates the source configuration's 40-layer structure: ten global
 attention layers and thirty Gated DeltaNet layers, with the expected head/expert
-dimensions. Other catalogue profiles, including Olala, retain their existing
-architecture guard.
+dimensions. Other catalogue profiles, including Olala, retain their coverage
+metadata; V5 uses it for warnings rather than an architecture gate.
 
 Fixed per-sequence state estimates thirty FP32 recurrent matrices of shape
 32 × 128 × 128 plus BF16 convolution history of shape 8192 × 4. This gives
@@ -196,3 +198,35 @@ mixed engine/UI loads, and legacy V1–V3 assets remain available.
 Source configurations: [Qwen3.5-35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B/blob/2508b2437e382c605eb0fc52b83f5545960f6b4a/config.json),
 [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/345d467b117d1fd5eda9b879a5988de9ae5f47a7/config.json).
 Reference implementation: [Transformers Qwen3.5](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3_5/modeling_qwen3_5.py).
+
+## All-model projections with coverage warnings (V5)
+
+All 172 presets now show positive finite tokens/s estimates without a checkbox,
+including Olala. The numerical formulas and catalogue values are unchanged from
+V4. This removes the architecture gate; it does not create a benchmark or imply
+that the generic analytical formulas fully represent specialized architectures.
+The coverage label and warnings appear above the metrics, in model information,
+in the warnings panel and beside approximate memory/observed-efficiency outputs.
+Architecture-specific reasons remain visible and editable assumptions are retained.
+
+The main rate and timings also remain visible for memory/context/link failures,
+explicitly labeled theoretical and not executable as configured. Feasibility
+flags and technical reasons remain unchanged. Such estimates assume the modeled
+GPU bandwidth/compute were usable with sufficient capacity and compatible links;
+they do not include CPU offload. Scaling/context/batch curves and comparative
+hardware tables continue to omit infeasible points, and do not imply real speedup.
+Timed text demos label an infeasible scenario as theoretical.
+
+The deprecated allowApproximation field remains accepted for V1–V3 saved/imported
+JSON and normalizes to 1. A stored zero cannot re-enable the old architecture
+gate. Existing Qwen saved-profile migrations, explicit manual overrides, chosen
+GPU count, quantization and context remain intact. V5 engine, UI and translation
+data use unique URLs; the V4 catalogue and V3 translation runtime are reused.
+Legacy V1–V4 scripts remain unchanged for in-flight pages.
+
+The all-model audit checks every selector entry on two MI210s, verifies a visible
+numeric score, its coverage warning when needed, and the feasibility warning for
+every incompatible/over-capacity scenario. Olala is also checked on one MI210,
+including reopening an old opt-out save. Browser checks cover FR/EN/ES/DE warning
+translations, charts, demos, imports and 375/390/768/1440-pixel layouts. Unit checks
+confirm numerical parity with V4 and separate architecture coverage from feasibility.
