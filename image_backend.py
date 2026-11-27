@@ -46,6 +46,8 @@ def generate_image(args, session_id=None, reference_image=None, **kwargs):
 def generate_video(args, session_id=None, **kwargs):
     try:
         payload = {'prompt':args.get('prompt','')}
+        from video_sound import owned_request
+        payload.update(owned_request(session_id))
         mode=args.get('use_previous_image')
         if mode is not None and type(mode) is not bool:
             return json.dumps({'success':False,'error_code':'video_mode_required','error':'use_previous_image must be a boolean.'})

@@ -2,6 +2,7 @@
 import contextlib,hashlib,json,os,re,shutil,sys,time
 import video_dialogue
 import video_requests
+import video_sound
 import subprocess
 from pathlib import Path
 STUDIO=Path('/home/arnaud/Arnaud/AI/ltx25-studio')
@@ -62,7 +63,7 @@ def prompts(base,count,supplied):
         result=supplied
     else:
         visual=re.sub(r'"[^"\n]*"|«[^»]*»','',base)
-        result=[base]+[visual+' Continue the ongoing actions and sound naturally. Do not restart or repeat a completed spoken sentence.' for _ in range(count-1)]
+        result=[base]+[visual+' Continue the ongoing actions and sound naturally. Do not restart completed actions.' for _ in range(count-1)]
     return [text+' Continuous single shot. Preserve the same subjects, setting, framing, light and ongoing sound. No cut or abrupt audio restart.' for text in result]
 
 def dialogue_scene(args,message,index,profile):
@@ -88,7 +89,7 @@ def main():
     if dialogue:
         video_dialogue.validate(dialogue,args['dialogue_language'])
     if args.get('audio_required',True) and not dialogue:
-        messages=[text+' Audio: clearly audible, continuous environmental sounds matching this scene. Preserve the ongoing soundscape and any requested speech. A non-silent soundtrack is required.' for text in messages]
+        messages=[video_sound.prompt(text,'ambient') for text in messages]
     manifest_path=folder/'manifest.json';state=json.loads(manifest_path.read_text()) if manifest_path.exists() else {'segments':[],'crop':None,'continuity_profile':continuity_profile(args,dialogue),'continuity_policy':'camera-aware-v2'}
     if dialogue:
         plan=video_dialogue.admitted_plan(dialogue,args['dialogue_language'],count,args.get('segment_prompts'),state.get('dialogue_plan'))

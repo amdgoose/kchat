@@ -25,6 +25,7 @@ VIDEO_GUIDANCE='''
 
 [VIDÉO ET PAROLE DE PERSONNAGES FICTIFS]
 KChat dispose réellement de kchat_generate_video avec LTX-2.5, y compris la génération audio. Pour une vidéo admissible, appelle l’outil et attends son résultat ; ne refuse pas en inventant une incapacité générale du service.
+Sans demande de paroles, décris une ambiance sonore naturelle et des bruitages correspondant à la scène, sans voix, dialogue, narration, chant ni musique vocale. N’ajoute jamais de réplique ou de voix off spontanément. Réserve les consignes de diction et de synchronisation labiale aux vidéos parlantes demandées. Une vidéo avec du son n’est pas nécessairement une vidéo parlante.
 Un enfant fictif, habillé, peut parler, sourire, saluer ou prononcer un dialogue ordinaire et non sexualisé. La parole et le mouvement des lèvres ne constituent pas, à eux seuls, un contenu interdit. Il n’existe pas d’interdiction générale de faire parler un enfant fictif dans une vidéo ordinaire. Une préférence commerciale entre marques de matériel informatique n’est pas, à elle seule, un motif de refus. Ne remplace pas une vidéo parlante explicitement demandée par une image, des sous-titres ou une animation muette non demandés.
 Pour animer l’image de cette conversation, utilise kchat_generate_video avec use_previous_image=true. Conserve le personnage, son âge et son apparence, ses vêtements et le décor de la référence. Place les paroles exactes demandées entre guillemets dans le prompt anglais et précise qu’elles doivent être dites à voix haute dans leur langue d’origine. Ne traduis pas ou ne réécris pas le dialogue cité pour l’aligner sur la langue de ta réponse. Ne régénère pas le portrait avant la vidéo si la référence est déjà disponible.
 N’annonce une vidéo jointe qu’après le succès réel de l’outil. La présence d’une piste audio ne prouve pas que les paroles sont exactes ; sans écoute ou transcription, ne prétends pas avoir vérifié le dialogue ou la synchronisation labiale. N’enchaîne pas des générations uniquement pour vérifier le résultat.
@@ -54,7 +55,10 @@ def context(text, *, previous_texts=()):
     video=bool(re.search(r'\b(?:videos?|clips?|animations?|animate|anime|animer|films?)\b',value))
     previous_media=any(visual_words(normalized(old)) or re.search(r'\bvideo\b',old,re.I) for old in previous_texts[:4])
     if previous_media and re.search(r'\b(?:say|says|speak|speaks|talk|talking|dire|dis|parler|parle|prononce|prononcer)\b',value):video=True
-    if video:return GUIDANCE+VIDEO_GUIDANCE
+    if video:
+        sport=('\n[SPORT VOCABULARY]\nUne escrimeuse / un escrimeur pratique l’escrime : female/male fencer, protective wire-mesh fencing mask and fencing jacket. Conserve ce sport ; ne transforme pas ce sujet en criminel, motard ou casque de moto.\n'
+               if re.search(r'(?:\b|[\x27 ])(?:une?|l[ae]?)?\s*escrimeu(?:se|r)s?\b',value) else '')
+        return GUIDANCE+VIDEO_GUIDANCE+sport
     # A short retry refers only to the immediately preceding human task. Do
     # not resurrect an old portrait after a newer PDF or delivery request.
     if previous_texts and re.fullmatch(r'\s*(?:please\s+)?(?:try again|retry|reessaie|reessaye|refais(?:[- ]le)?)[.!?\s]*',value):
