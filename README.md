@@ -4,7 +4,7 @@ KChat is a private, multi-user web interface powered by **Hermes Agent**. This r
 
 ## Features
 
-- Public, browser-only LLM performance simulator at `/simulator`: 172 model presets across 28 families, 12 GPU/APU profiles, searchable size/family filters, KChat-synchronized French/English/Spanish/German UI, editable architecture/cache parameters, PCIe/xGMI/NVLink/NVSwitch paths and TP scaling, memory validation, roofline/context/batch charts, observed-efficiency comparison and timed text examples. All presets show uncalibrated projections with architecture-coverage warnings; infeasible configurations are labeled theoretical. See [the simulator method](docs/SIMULATOR.md).
+- Public, browser-only LLM performance simulator at `/simulator`: 172 model presets across 28 families, 12 GPU/APU profiles, searchable size/family filters, KChat-synchronized French/English/Spanish/German UI, editable architecture/cache parameters, PCIe/xGMI/NVLink/NVSwitch paths and TP scaling, memory validation, roofline/context/batch charts, observed-efficiency comparison and timed text examples. Presets use uncalibrated projections with architecture-coverage warnings. Memory, context, interconnect and basic tensor partitions must be feasible before headline TPS or timings appear; hypothetical sizing math is separate and does not model CPU offload. See [the simulator method](docs/SIMULATOR.md).
 
 - Continuous LTX + FilmCraft videos up to 140 seconds, original-image guidance for speaking clips, relaxed speech and recoverable previews. Content quality is reviewed by the user. See [the November video update](docs/VIDEO-2026-11.md).
 

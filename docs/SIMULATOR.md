@@ -9,13 +9,13 @@ same preference, and storage events synchronize changes from other KChat tabs.
 
 ## Files and checks
 
-- `static/simulator-engine-v5.js`: pure, dependency-free estimator (browser / CommonJS).
-- `static/simulator-catalog-v4.js`: source-pinned public model catalogue.
-- `static/simulator-locale-data-v5.js`, `static/simulator-locale-v3.js`: local translations.
-- `static/simulator-v5.js`: form validation, filters, SVG charts, JSON import/export, timed demos.
-- `static/simulator.html`, `static/simulator.css`: standalone responsive page.
+- `static/simulator-engine-v6.js`: pure, dependency-free estimator (browser / CommonJS).
+- `static/simulator-catalog-v6.js`: source-pinned public model catalogue.
+- `static/simulator-locale-data-v6.js`, `static/simulator-locale-v3.js`: local translations.
+- `static/simulator-v6.js`: form validation, filters, SVG charts, JSON import/export, timed demos.
+- `static/simulator.html`, `static/simulator-v6.css`: standalone responsive page.
 - `static/simulator-nav.css`: scoped addition to the existing chat header.
-- `test_simulator.cjs`: `node --test test_simulator.cjs` (47 tests).
+- `test_simulator.cjs`: `node --test test_simulator.cjs` (53 tests).
 - `qa/build_simulator_catalog.py`: regenerate the catalogue from the public source
   snapshot `qa/simulator-catalog-sources.json`; no model weights are needed.
 
@@ -158,7 +158,7 @@ generation time. It is not directly comparable with initial-context decode.
 A measured 60 tok/s end-to-end rate must not be silently fitted as decode speed.
 Use a matching decode measurement to infer apparent efficiency.
 
-47 unit checks retain the V2 physics and migration tests, adding catalogue/source
+53 unit checks retain the V2 physics and migration tests, adding catalogue/source
 integrity, tied embeddings, automatic warning-only projections, mixed local/global cache, MLA
 replication, dense GPU ceilings and four-language dictionaries. Browser QA covers
 filters, all new GPUs, four languages at 375/390/768/1440 px, persistence, cross-tab
@@ -209,13 +209,14 @@ The coverage label and warnings appear above the metrics, in model information,
 in the warnings panel and beside approximate memory/observed-efficiency outputs.
 Architecture-specific reasons remain visible and editable assumptions are retained.
 
-The main rate and timings also remain visible for memory/context/link failures,
-explicitly labeled theoretical and not executable as configured. Feasibility
-flags and technical reasons remain unchanged. Such estimates assume the modeled
-GPU bandwidth/compute were usable with sufficient capacity and compatible links;
-they do not include CPU offload. Scaling/context/batch curves and comparative
-hardware tables continue to omit infeasible points, and do not imply real speedup.
-Timed text demos label an infeasible scenario as theoretical.
+V5 initially left hypothetical rates/timings in the headline for memory/context/
+link failures. This was misleading despite the warning. V6 supersedes that
+presentation: infeasible headline metrics are unavailable, and a closed sizing
+detail is the only place that exposes a hypothetical TPS/TPOT calculation. Such
+calculations do not predict CPU/RAM offload performance. Scaling/context/batch
+curves and hardware tables omit infeasible points; empty series show a reason
+instead of an arbitrary empty numeric axis. The fourth text demo is disabled for
+an infeasible configuration. The independent 2/50/200 tok/s examples remain usable.
 
 The deprecated allowApproximation field remains accepted for V1–V3 saved/imported
 JSON and normalizes to 1. A stored zero cannot re-enable the old architecture
@@ -230,3 +231,49 @@ every incompatible/over-capacity scenario. Olala is also checked on one MI210,
 including reopening an old opt-out save. Browser checks cover FR/EN/ES/DE warning
 translations, charts, demos, imports and 375/390/768/1440-pixel layouts. Unit checks
 confirm numerical parity with V4 and separate architecture coverage from feasibility.
+
+## Physical feasibility and cache audit (V6)
+
+The headline reports no TPS, TPOT, first-token delay or completion time when
+weights + final cache + recurrent state + reserve do not fit each GPU. The same
+applies to context overflow, incompatible interconnects and incompatible basic
+tensor partitions. This is independent of coverage: partial architectures such
+as Olala still show an approximate headline estimate when the modeled constraints
+are satisfied. No offload speed or runtime/kernel availability is invented.
+
+GLM-5.3 was incorrectly using expanded generic KV instead of its documented
+latent cache geometry. The parser now reads 512 latent elements + 64 positional
+elements, replicated across TP ranks, and a 256-element QK head. With the default
+4096 input + 256 output tokens, this base cache is approximately 0.364 GiB rather
+than 15.54 GiB. The indexer and operator execution costs remain approximate. The
+default FP8 storage scenario still needs roughly 722.64 GiB for resident weights
+and about 727.01 GiB including this cache and the 4 GiB reserve on one GPU. A
+64 GiB MI210 cannot execute it under these assumptions. MoE activation sparsity
+does not make the other experts disappear from residency.
+
+The same documented compressed-cache fields are honored for the listed classic
+MLA families. Explicit Qwen3.5 GDN head, convolution and state-dtype fields now
+derive fixed recurrent state for all matching source configurations, without
+claiming exact kernel costs. Coverage warnings are not upgraded. Saved/imported
+unchanged cache defaults migrate to the corrected fields; manual overrides are
+retained. The source-pinned public snapshot remains unchanged and the catalogue
+generator is reproducible without downloading weights.
+
+Sizing advice tests candidate GPU counts from 1 to 16 against modeled memory,
+basic attention-head/hidden-size partitioning, context and the selected link.
+It is a planning aid, not proof that a physical cluster or software backend can
+run the model. For example, 13 MI210s satisfy this GLM storage bound but not the
+modeled tensor partition; the current generic-link scenario yields 16 as the
+eligible count. A quad-MI210 xGMI profile cannot be silently extended to 16.
+
+Infeasible metric cards are neutral, the status and memory overflow are warning
+colors, and the memory bar marks the actual capacity boundary. Hypothetical
+calculations remain in a closed sizing detail, separate from performance metrics.
+Browser tests cover the exact GLM/one-MI210 screenshot scenario, 13/16-GPU cases,
+old cache saves, all 172 presets, 4 languages and mobile layouts. Six additional
+unit tests check full MoE residency, compressed GLM KV, all documented Qwen fixed
+states, partition/link-aware sizing advice, runnable status and safe migration.
+The tests validate software behavior and physical constraints; they do not
+establish measured tokens/s accuracy.
+
+GLM configuration: [official pinned source](https://huggingface.co/zai-org/GLM-5.3/blob/ba32f8c19c8738e2c57c71798c601d477a7bf844/config.json).

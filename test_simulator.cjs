@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const E=require('./static/simulator-engine-v5.js');
+const E=require('./static/simulator-engine-v6.js');
 const near=(a,b,relative=1e-9)=>assert.ok(Math.abs(a-b)<=Math.max(1e-12,Math.abs(b)*relative),`${a} != ${b}`);
 function cfg(extra={}){return {...E.DEFAULTS,context:0,output:1,thinking:0,prefix:0,
   attentionLayers:0,state:0,activationTraffic:0,computeExtra:0,overhead:0,bwEfficiency:100,computeEfficiency:100,
@@ -148,7 +148,7 @@ test('JSON round-trip preserves link configuration and rejects unknown enums and
   for(const bad of [{link:'unknown'},{topology:'<script>'},{algorithm:'magic'},{linkEfficiency:0},{linkHops:1.5},{contention:0},{hostBW:0}])assert.throws(()=>E.estimate(cfg(bad)));
 });
 test('catalogue is source-pinned, sorted, covers 28 families and deduplicates tied Qwen embeddings',()=>{
-  const C=require('./static/simulator-catalog-v4.js'),models=Object.values(C.models);
+  const C=require('./static/simulator-catalog-v6.js'),models=Object.values(C.models);
   assert.equal(models.length,168);assert.equal(Object.keys(E.MODELS).length,172);
   assert.equal(new Set(models.map(m=>m.family)).size,28);
   for(let i=0;i<models.length;i++){
@@ -203,7 +203,7 @@ test('new fields preserve the V2 default estimate exactly',()=>{
   }
 });
 test('all four locales translate static and dynamic messages, with consistent dictionary rows',()=>{
-  const rows=require('./static/simulator-locale-data-v5.js'),seen=new Map();
+  const rows=require('./static/simulator-locale-data-v6.js'),seen=new Map();
   assert.ok(rows.length>400);
   for(const row of rows){assert.equal(row.length,4);assert.ok(row.every(s=>s.trim()));if(seen.has(row[0]))assert.deepEqual(row,seen.get(row[0]));seen.set(row[0],row);}
   const fs=require('node:fs'),vm=require('node:vm');let chosen='en';
@@ -281,4 +281,45 @@ test('theoretical estimates never erase memory, context or link feasibility fail
     const r=E.estimate({...E.DEFAULTS,...changes});assert.ok(r.start.tps>0);assert.equal(r.modelValid,true);
     assert.equal(r.feasible&&r.contextValid&&r.link.valid,false);assert.ok(r.warnings.length>0);
   }
+});
+test('GLM 5.3 full MoE residency exceeds one MI210 even though its active expert traffic is smaller',()=>{
+  const model='hf_zai_org_glm_5_3',m=E.MODELS[model],r=E.estimate({...E.DEFAULTS,...m,model,gpus:1});
+  assert.ok(m.params>750);assert.ok(m.active<100);assert.ok(r.memory.weights>700*E.GiB);
+  assert.ok(r.start.weightBytes<r.memory.weights/5);assert.equal(r.feasible,false);assert.equal(r.runnable,false);
+  assert.ok(r.memory.perGPU>64*E.GiB);assert.equal(r.modelValid,true);assert.equal(r.approximate,true);
+});
+test('GLM 5.3 uses its compressed latent cache, not expanded generic GQA storage',()=>{
+  const m=E.MODELS.hf_zai_org_glm_5_3,c=E.normalize({...E.DEFAULTS,...m},true);
+  assert.equal(m.kvElements,576);assert.equal(m.kvReplicated,1);assert.equal(m.headDim,256);assert.equal(m.valueDim,256);
+  near(E.kvAtContext(c,4352),78*576*2*4352);
+  const expanded=78*2*64*192*2*4352;assert.ok(E.kvAtContext(c,4352)<expanded/40);
+});
+test('fixed recurrent state is derived for all documented Qwen GDN shapes',()=>{
+  for(const m of Object.values(E.MODELS).filter(m=>m.cacheProfile==='qwen-gdn-fixed-state')){
+    assert.ok(m.state>0,m.name);assert.ok(m.attentionLayers<m.layers,m.name);
+    const a=E.estimate({...E.DEFAULTS,...m,context:1024}),b=E.estimate({...E.DEFAULTS,...m,context:8192});
+    near(a.memory.state,b.memory.state);assert.ok(b.memory.kv>a.memory.kv);
+  }
+});
+test('GPU count advice respects memory, basic tensor partitions and the selected link',()=>{
+  const model='hf_zai_org_glm_5_3',c={...E.DEFAULTS,...E.MODELS[model],model};
+  assert.deepEqual(E.capacityOptions(c),[16]);
+  const thirteen=E.estimate({...c,gpus:13});assert.equal(thirteen.feasible,true);assert.equal(thirteen.parallelValid,false);assert.equal(thirteen.runnable,false);
+  assert.deepEqual(E.capacityOptions({...c,...E.LINKS.xgmi_mi210,link:'xgmi_mi210'}),[]);
+  assert.equal(E.estimate({...c,bits:4,gpus:4}).runnable,false);
+  assert.equal(E.estimate({...c,bits:4,gpus:8}).runnable,true);
+});
+test('runnable status never accepts memory, context, interconnect or tensor-parallel violations',()=>{
+  for(const changes of [{memory:1},{maxContext:16},{gpus:2,gpu:'mi210',...E.LINKS.nvlink_bridge,link:'nvlink_bridge'},{gpus:3}]){
+    const r=E.estimate({...E.DEFAULTS,...changes});assert.equal(r.runnable,false);
+  }
+  assert.equal(E.estimate({...E.DEFAULTS}).runnable,true);
+  const model='hf_ovhaillm_olala_v1_0_mini_7a1b',r=E.estimate({...E.DEFAULTS,...E.MODELS[model],model});
+  assert.equal(r.runnable,true);assert.equal(r.approximate,true);assert.ok(r.start.tps>0);
+});
+test('saved GLM generic cache defaults migrate while preserving GPU, precision and manual overrides',()=>{
+  const model='hf_zai_org_glm_5_3',m=E.MODELS[model],old={...E.DEFAULTS,...m,...m.legacyDefaults,model,bits:4,gpus:4,context:16384};
+  const updated=E.migrateSaved(old);assert.equal(updated.headDim,256);assert.equal(updated.kvElements,576);assert.equal(updated.kvReplicated,1);
+  assert.equal(updated.bits,4);assert.equal(updated.gpus,4);assert.equal(updated.context,16384);
+  const manual={...old,headDim:128};assert.equal(E.migrateSaved(manual),manual);
 });

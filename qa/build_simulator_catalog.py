@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--sources',type=Path,default=ROOT/'simulator-catalog-sources.json')
-parser.add_argument('--output',type=Path,default=ROOT.parent/'static/simulator-catalog-v4.js')
+parser.add_argument('--output',type=Path,default=ROOT.parent/'static/simulator-catalog-v6.js')
 parser.add_argument('--audit',type=Path)
 args=parser.parse_args()
 rows=json.loads(args.sources.read_text(encoding='utf-8'))
@@ -117,10 +117,30 @@ for row in rows:
           profile='qwen35-hybrid-text',legacyDefaults=old,
           activeSource='Hypothèse du préréglage Qwen existant ; modifiable.',
           limitation='Qwen hybride : 10 couches à attention globale sur 40. Les 2B partagés et 0,06 Gio d’état par séquence sont des hypothèses modifiables, pas des mesures de KChat. Modèle multimodal : séparation des poids encodeur/décodeur et caches spécifiques à vérifier.')
+    # Cache geometry is independent of the operator/runtime coverage warning.
+    # These families document a compressed latent cache (not expanded GQA KV).
+    latent_types=MLA|{'deepseek_v32','glm4_moe_lite','glm_moe_dsa','mistral4','sarvam_mla','mistral_large4_text','ernie5_5_moe'}
+    legacy=dict(model.get('legacyDefaults',{}))
+    if kind in latent_types and t.get('kv_lora_rank') and t.get('qk_rope_head_dim') is not None:
+        values={'kvElements':int(t['kv_lora_rank'])+int(t['qk_rope_head_dim']),'kvReplicated':1,
+                'headDim':int(t.get('qk_nope_head_dim',0))+int(t['qk_rope_head_dim'])}
+        for key,value in values.items():
+            if value and model[key]!=value:legacy.setdefault(key,model[key]);model[key]=value
+        model['cacheProfile']='compressed-mla-base'
+    linear_count=layerTypes.count('linear_attention')
+    linear_keys=['linear_num_key_heads','linear_num_value_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim']
+    if kind in {'qwen3_5_text','qwen3_5_moe_text'} and linear_count and linear_count+full+local==layers and all(isinstance(t.get(k),int) and t[k]>0 for k in linear_keys):
+        nk,nv,dk,dv,kernel=(t[k] for k in linear_keys)
+        ssm_bytes=2 if t.get('mamba_ssm_dtype') in {'float16','bfloat16'} else 4
+        conv_bytes=4 if t.get('dtype')=='float32' else 2
+        recurrent=linear_count*(nv*dk*dv*ssm_bytes+(2*nk*dk+nv*dv)*kernel*conv_bytes)/2**30
+        if model['state']!=recurrent:legacy.setdefault('state',model['state']);model['state']=recurrent
+        model['cacheProfile']='qwen-gdn-fixed-state'
+    if legacy:model['legacyDefaults']=legacy
     MODELS[identifier]=model
     audit.append({'id':identifier,'repo':repo,'revision':row.get('sha'),'deduplicated_embedding_parameters':row.get('tied_embedding_count',0),
       'config_available':bool(cfg),'limited':model['limited'],'reason':model['limitation']})
-out={'version':4,'checked':'2026-11-27','models':dict(sorted(MODELS.items(),key=lambda kv:kv[1]['params']))}
+out={'version':6,'checked':'2026-11-27','models':dict(sorted(MODELS.items(),key=lambda kv:kv[1]['params']))}
 script='/* Official-source catalogue snapshot. No weights or private data. */\n(function(r){\n  const data='+json.dumps(out,ensure_ascii=False,separators=(',',':'))+';\n  if(typeof module===\'object\'&&module.exports)module.exports=data;else r.KChatSimulatorCatalog=data;\n})(globalThis);\n'
 args.output.write_bytes(script.encode('utf-8'))
 if args.audit:args.audit.write_text(json.dumps(audit,ensure_ascii=False,indent=2),encoding='utf-8')
