@@ -4,7 +4,7 @@ KChat is a private, multi-user web interface powered by **Hermes Agent**. This r
 
 ## Features
 
-- Public, browser-only LLM performance simulator at `/simulator`: editable model/GPU parameters, VRAM validation, roofline/context/batch charts, observed-efficiency comparison and timed text examples. See [the simulator method](docs/SIMULATOR.md).
+- Public, browser-only LLM performance simulator at `/simulator`: editable model/GPU parameters, PCIe/xGMI/NVLink/NVSwitch paths and TP scaling, VRAM validation, roofline/context/batch charts, observed-efficiency comparison and timed text examples. See [the simulator method](docs/SIMULATOR.md).
 
 - Continuous LTX + FilmCraft videos up to 140 seconds, original-image guidance for speaking clips, relaxed speech and recoverable previews. Content quality is reviewed by the user. See [the November video update](docs/VIDEO-2026-11.md).
 

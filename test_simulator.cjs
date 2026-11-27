@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const E=require('./static/simulator-engine.js');
+const E=require('./static/simulator-engine-v2.js');
 const near=(a,b,relative=1e-9)=>assert.ok(Math.abs(a-b)<=Math.max(1e-12,Math.abs(b)*relative),`${a} != ${b}`);
 function cfg(extra={}){return {...E.DEFAULTS,context:0,output:1,thinking:0,prefix:0,
   attentionLayers:0,state:0,activationTraffic:0,computeExtra:0,overhead:0,bwEfficiency:100,computeEfficiency:100,
@@ -82,4 +82,68 @@ test('timed demos use elapsed time, delay, exact first token and finite text len
   assert.equal(E.demoCount(499,50,500,200),0);assert.equal(E.demoCount(500,50,500,200),1);
   assert.equal(E.demoCount(1500,50,500,200),51);assert.equal(E.demoCount(1500,2,500,200),3);
   assert.equal(E.demoCount(999999,200,500,200),200);
+});
+test('link presets use one-way ceilings, never bidirectional sums',()=>{
+  near(E.LINKS.pcie3x16.communicationBW,15.753846153846154);
+  near(E.LINKS.pcie4x16.communicationBW,31.50769230769231);
+  near(E.LINKS.pcie5x16.communicationBW,63.01538461538462);
+  near(E.LINKS.xgmi_mi210.communicationBW,50);near(E.LINKS.nvlink_bridge.communicationBW,56.25);
+  near(E.LINKS.nvswitch_a100.communicationBW,300);near(E.LINKS.nvswitch_h100.communicationBW,450);
+});
+test('single-GPU predictions are independent of all interconnect presets and host staging',()=>{
+  const one=E.estimate(cfg());
+  for(const [link,p]of Object.entries(E.LINKS)){
+    const r=E.estimate(cfg({...p,link,topology:'host',gpus:1}));
+    near(r.start.seconds,one.start.seconds);near(r.link.seconds,0);assert.equal(r.link.valid,true);
+  }
+});
+test('V1 configs migrate without changing the old ring cost or enabling a new efficiency assumption',()=>{
+  const old=cfg({gpus:2});for(const key of ['link','topology','algorithm','linkEfficiency','linkHops','contention','communicationBits','hostBW','hostLatency'])delete old[key];
+  const r=E.estimate(old);near(r.start.comm,0.00103448576);assert.equal(r.config.link,'custom');near(r.config.linkEfficiency,100);
+});
+test('link efficiency and contention reduce bandwidth without multiplying it by GPU count',()=>{
+  const c=E.normalize(cfg({gpus:4,communicationBW:50,linkEfficiency:80,contention:2}),true),link=E.interconnect(c);
+  near(link.effectiveBW,20);near(E.interconnect({...c,gpus:8}).effectiveBW,20);
+});
+test('faster links reduce transfer time but cannot remove propagation/launch latency',()=>{
+  const c=E.normalize(cfg({gpus:4,batch:32}),true),a=E.communicationDetails(c,1),b=E.communicationDetails({...c,communicationBW:c.communicationBW*2},1);
+  near(b.transfer,a.transfer/2);near(a.latency,b.latency);assert.ok(b.seconds<a.seconds);assert.ok(b.seconds>b.transfer);
+});
+test('switch hops change latency, not the pipelined bandwidth ceiling',()=>{
+  const c=E.normalize(cfg({gpus:4}),true),a=E.communicationDetails(c,1),b=E.communicationDetails({...c,topology:'switch',linkHops:2},1);
+  near(b.latency,a.latency*2);near(a.transfer,b.transfer);
+});
+test('the simple binary tree trades fewer rounds for more critical-path bytes',()=>{
+  const c=E.normalize(cfg({gpus:8}),true),a=E.communicationDetails(c,1),b=E.communicationDetails({...c,algorithm:'tree'},1);
+  assert.ok(b.steps<a.steps);assert.ok(b.criticalBytes>a.criticalBytes);assert.ok(b.seconds<a.seconds);
+});
+test('CPU staging adds two copies and shared RAM contention, not free P2P',()=>{
+  const c=E.normalize(cfg({gpus:4,batch:32}),true),direct=E.communicationDetails(c,1),host=E.communicationDetails({...c,topology:'host'},1);
+  assert.ok(host.transfer>2*direct.transfer);assert.ok(host.latency>direct.latency);
+  assert.ok(E.communicationDetails({...c,topology:'host',hostBW:10},1).seconds>host.seconds);
+});
+test('A6000 bridges accept a supported pair, reject four-card full-speed assumptions and reject AMD',()=>{
+  const pair=E.estimate(cfg({...E.GPUS.a6000,...E.LINKS.nvlink_bridge,link:'nvlink_bridge',gpu:'a6000',gpus:2}));
+  assert.equal(pair.link.valid,true);
+  assert.equal(E.estimate({...pair.config,gpus:4}).link.valid,false);
+  assert.equal(E.estimate({...pair.config,gpu:'mi210'}).link.valid,false);
+  const manual=E.estimate({...pair.config,gpu:'custom'});assert.equal(manual.link.valid,true);assert.ok(manual.warnings.some(w=>w.includes('non vérifiée')));
+});
+test('PCIe 5 ceiling is not silently applied to an MI210 with PCIe 4 interface',()=>{
+  assert.equal(E.estimate(cfg({...E.LINKS.pcie5x16,link:'pcie5x16',gpus:2,gpu:'mi210'})).link.valid,false);
+  assert.equal(E.estimate(cfg({...E.LINKS.pcie4x16,link:'pcie4x16',gpus:2,gpu:'mi210'})).link.valid,true);
+  assert.equal(E.estimate(cfg({...E.LINKS.xgmi_mi210,link:'xgmi_mi210',gpus:8,gpu:'mi210'})).link.valid,false);
+});
+test('poor interconnect can make two GPUs slower than one',()=>{
+  const one=E.estimate(cfg()),two=E.estimate(cfg({gpus:2,communicationBW:.1,linkEfficiency:1,communicationLatency:10000}));
+  assert.ok(two.start.tps<one.start.tps);assert.ok(two.start.comm>two.start.memoryTime);
+});
+test('prefill chunks repeat collective latency without duplicating activation payload',()=>{
+  const c=E.normalize(cfg({gpus:4,context:512,chunk:512}),true),a=E.communicationDetails(c,512,1),b=E.communicationDetails({...c,chunk:256},512,2);
+  near(a.transfer,b.transfer);near(b.latency,a.latency*2);near(E.prefill(c).comm,a.seconds);near(E.prefill({...c,chunk:256}).comm,b.seconds);
+});
+test('JSON round-trip preserves link configuration and rejects unknown enums and unsafe values',()=>{
+  const r=E.estimate(cfg({...E.LINKS.xgmi_mi210,link:'xgmi_mi210',gpus:4,algorithm:'tree',topology:'host',hostBW:40}));
+  const again=E.estimate(JSON.parse(JSON.stringify(r.config)));near(again.start.seconds,r.start.seconds);assert.equal(again.config.topology,'host');
+  for(const bad of [{link:'unknown'},{topology:'<script>'},{algorithm:'magic'},{linkEfficiency:0},{linkHops:1.5},{contention:0},{hostBW:0}])assert.throws(()=>E.estimate(cfg(bad)));
 });
