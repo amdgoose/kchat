@@ -6,18 +6,19 @@
   <meta name="description" content="Estimez le débit et la latence d’un LLM local selon le modèle, les GPU, le contexte et le batching. Comparez vos mesures aux limites théoriques.">
   <title>Simulateur de performance LLM · KChat</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/simulator-v6.css?v=6">
-  <script defer src="/static/simulator-locale-data-v6.js?v=6"></script>
+  <link rel="stylesheet" href="/static/simulator-v7.css?v=7">
+  <script defer src="/static/simulator-locale-data-v7.js?v=7"></script>
   <script defer src="/static/simulator-locale-v3.js?v=3"></script>
   <script defer src="/static/simulator-catalog-v6.js?v=6"></script>
   <script defer src="/static/simulator-engine-v6.js?v=6"></script>
-  <script defer src="/static/simulator-v6.js?v=6"></script>
+  <script defer src="/static/simulator-measurements-v7.js?v=7"></script>
+  <script defer src="/static/simulator-v7.js?v=7"></script>
 </head>
 <body>
   <a class="skip" href="#results">Aller aux résultats</a>
   <header class="site-header"><a href="/" class="brand"><span class="brand-mark">K<span>·</span></span><span>Khassoum<small>CORPORATION</small></span></a><nav aria-label="Navigation principale"><a href="/">← Retour à KChat</a><a href="#method">Méthode &amp; sources</a></nav><label class="sim-language-label"><span class="sr-only">Langue</span><select id="sim-language" aria-label="Langue"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select></label><span class="local-badge"><span aria-hidden="true">●</span> Calcul local</span></header>
   <main>
-    <section class="intro"><div><p class="eyebrow">KCHAT / INFRA LAB · V1.2</p><h1>Combien de tokens<br>pour votre matériel ?</h1><p class="lead">Explorez le débit, la latence et les limites de votre configuration.<br>Un modèle physique transparent, que vos mesures viennent affiner.</p></div><div class="intro-note"><span class="note-number">01 / SIMULER</span><p>Choisissez un modèle et un GPU.<br>Ajustez les hypothèses. Comparez.</p><a href="#speed-lab">Ressentir la vitesse ↓</a></div></section>
+    <section class="intro"><div><p class="eyebrow">KCHAT / INFRA LAB · V1.3</p><h1>Combien de tokens<br>pour votre matériel ?</h1><p class="lead">Explorez le débit, la latence et les limites de votre configuration.<br>Un modèle physique transparent, que vos mesures viennent affiner.</p></div><div class="intro-note"><span class="note-number">01 / SIMULER</span><p>Choisissez un modèle et un GPU.<br>Ajustez les hypothèses. Comparez.</p><a href="#speed-lab">Ressentir la vitesse ↓</a></div></section>
     <p class="projection-note">Projections non calibrées : les débits ne sont pas des mesures de KChat. Son compteur moyen inclut le préfill et les outils ; comparez des mesures de décodage dans les mêmes conditions.</p>
     <div class="workspace">
       <aside class="controls" aria-label="Paramètres du simulateur">
@@ -38,12 +39,15 @@
         <div class="results-heading"><div><p class="eyebrow">PROJECTION DE DÉCODAGE · NON CALIBRÉE</p><h2 id="results-title">Une séquence, à ce contexte</h2></div><span id="bottleneck" class="pill"></span></div>
         <p id="validation" class="validation" role="alert" hidden></p>
         <div id="result-content"><p id="projection-quality" class="hint" role="status"></p><p id="projection-feasibility" class="validation" hidden></p>
+          <article id="measured-reference" class="measured-reference chart-panel" hidden aria-labelledby="measured-title"></article>
+          <details id="analytical-results" class="analytical-results" open><summary>Calcul analytique simplifié · non calibré</summary><p class="hint">Ce calcul combine des plafonds mémoire et calcul. Il ne reproduit pas les temps des petits noyaux, leur enchaînement, ni le coût réel du moteur. Il peut surestimer fortement le débit.</p>
           <div class="metrics" id="metrics">
             <article class="metric primary-metric"><span id="rate-label">Débit projeté / utilisateur</span><div><strong id="rate">—</strong> <span class="unit">tok/s</span></div><p id="ideal-rate"></p></article>
             <article class="metric"><span>Entre deux tokens · TPOT</span><div><strong id="tpot">—</strong> <span class="unit">ms</span></div><p id="aggregate"></p></article>
             <article class="metric"><span>Premier token visible · TTFT</span><div><strong id="ttft">—</strong> <span class="unit">s</span></div><p>Préfill + attente + éventuel raisonnement</p></article>
             <article class="metric"><span>Réponse complète</span><div><strong id="e2e">—</strong> <span class="unit">s</span></div><p id="response-length"></p></article>
           </div>
+          </details>
           <details class="audit" id="theoretical-panel" hidden><summary>Calcul théorique pour le dimensionnement</summary><p class="hint">Ce calcul suppose que tous les poids et caches sont accessibles en mémoire GPU. Il ne prédit ni la vitesse ni la durée d’une exécution avec offload CPU/RAM. Aucun score réalisable n’est annoncé pour la configuration actuelle.</p><div id="theoretical-values" class="table-scroll"></div></details><div class="capacity-advice warnings" id="capacity-advice" hidden></div><div class="memory-panel" id="memory-panel"><div class="memory-top"><h3>Budget mémoire <span>/ par GPU</span></h3><strong id="memory-label"></strong></div><div id="memory-bar" class="memory-bar" role="img" aria-label="Répartition de la VRAM"></div><div id="memory-legend" class="legend"></div><p id="memory-note" class="hint"></p></div>
           <div id="warnings" class="warnings"></div>
           <article id="interconnect-panel" class="chart-panel">

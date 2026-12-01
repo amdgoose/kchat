@@ -277,3 +277,8 @@ The tests validate software behavior and physical constraints; they do not
 establish measured tokens/s accuracy.
 
 GLM configuration: [official pinned source](https://huggingface.co/zai-org/GLM-5.3/blob/ba32f8c19c8738e2c57c71798c601d477a7bf844/config.json).
+
+
+## Measured server references (2026-12-01)
+
+For Qwen3.6 BF16 on 2 MI210 with xGMI at batch 1, the UI now shows fixed measured server references before the analytical calculation. Two real KChat text turns measured 60.5 and 64.5 tok/s end to end; isolated engine decoding measured 83.3–91.7 tok/s across the tested contexts. These are dated workload-specific observations, not interpolation or a calibration of other GPUs/models. The simplified roofline calculation remains inspectable and is closed by default when this reference applies. See [protocol, results and limitations](SIMULATOR-PERF-AUDIT-20261201.md).

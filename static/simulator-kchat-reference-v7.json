@@ -1,0 +1,217 @@
+{
+  "version": 1,
+  "measuredUTC": "2026-12-01T09:57:32Z",
+  "model": "Qwen3.6-35B-A3B",
+  "gpu": "AMD Instinct MI210",
+  "gpuCount": 2,
+  "precision": "BF16",
+  "kvPrecision": "BF16",
+  "tensorParallel": 2,
+  "link": "xGMI",
+  "batch": 1,
+  "versions": {
+    "vllm": "0.31.0+rocm723",
+    "torch": "2.13.0+git733fca1",
+    "hip": "7.2.53211",
+    "device": "",
+    "capability": [
+      9,
+      0
+    ]
+  },
+  "profile": "vLLM 0.31.0+rocm723 / ROCm 7.2 / TRITON_ATTN / AITER disabled / custom all-reduce disabled",
+  "enginePoints": [
+    {
+      "targetContext": 512,
+      "minContext": 564,
+      "maxContext": 565,
+      "decodeTps": 91.66056233347146,
+      "endToEndTps": 87.08852405296957,
+      "ttftSeconds": 0.15555039420723915,
+      "outputTokens": 256,
+      "repeats": 2
+    },
+    {
+      "targetContext": 4096,
+      "minContext": 4144,
+      "maxContext": 4149,
+      "decodeTps": 89.80865283976568,
+      "endToEndTps": 80.23255649808398,
+      "ttftSeconds": 0.3498380659148097,
+      "outputTokens": 256,
+      "repeats": 2
+    },
+    {
+      "targetContext": 16384,
+      "minContext": 16434,
+      "maxContext": 16436,
+      "decodeTps": 83.34044651249062,
+      "endToEndTps": 56.01596940380722,
+      "ttftSeconds": 1.5091348877176642,
+      "outputTokens": 256,
+      "repeats": 2
+    }
+  ],
+  "engineRuns": [
+    {
+      "target_context": 128,
+      "prompt_tokens": 182,
+      "output_tokens": 64,
+      "ttft_s": 0.20159518346190453,
+      "e2e_s": 0.8834597356617451,
+      "client_decode_tps": 92.65035554915295,
+      "end_to_end_tps": 72.44246389119427,
+      "stream_events": 64,
+      "metrics_deltas": {
+        "request_success_total": 1.0,
+        "generation_tokens_total": 64.0,
+        "request_prefill_time_seconds_sum": 0.18557374365627766,
+        "request_decode_time_seconds_sum": 0.6811466757208109,
+        "time_to_first_token_seconds_sum": 0.19488191604614258,
+        "inter_token_latency_seconds_sum": 0.6811466757208109,
+        "inter_token_latency_seconds_count": 63.0
+      }
+    },
+    {
+      "target_context": 512,
+      "prompt_tokens": 565,
+      "output_tokens": 256,
+      "ttft_s": 0.15559124387800694,
+      "e2e_s": 2.9459149837493896,
+      "client_decode_tps": 91.45249863410523,
+      "end_to_end_tps": 86.89999589675125,
+      "stream_events": 256,
+      "metrics_deltas": {
+        "request_success_total": 1.0,
+        "generation_tokens_total": 256.0,
+        "request_prefill_time_seconds_sum": 0.14414481818675995,
+        "request_decode_time_seconds_sum": 2.789379633963108,
+        "time_to_first_token_seconds_sum": 0.15123438835144043,
+        "inter_token_latency_seconds_sum": 2.789379633963108,
+        "inter_token_latency_seconds_count": 255.0
+      }
+    },
+    {
+      "target_context": 512,
+      "prompt_tokens": 564,
+      "output_tokens": 256,
+      "ttft_s": 0.15550954453647137,
+      "e2e_s": 2.933187974616885,
+      "client_decode_tps": 91.8686260328377,
+      "end_to_end_tps": 87.2770522091879,
+      "stream_events": 256,
+      "metrics_deltas": {
+        "request_success_total": 1.0,
+        "generation_tokens_total": 256.0,
+        "request_prefill_time_seconds_sum": 0.14482424966990948,
+        "request_decode_time_seconds_sum": 2.7762911040335894,
+        "time_to_first_token_seconds_sum": 0.15164470672607422,
+        "inter_token_latency_seconds_sum": 2.7762911040335894,
+        "inter_token_latency_seconds_count": 255.0
+      }
+    },
+    {
+      "target_context": 4096,
+      "prompt_tokens": 4144,
+      "output_tokens": 256,
+      "ttft_s": 0.34581478498876095,
+      "e2e_s": 3.184094153344631,
+      "client_decode_tps": 89.89642102163008,
+      "end_to_end_tps": 80.39963257088138,
+      "stream_events": 256,
+      "metrics_deltas": {
+        "request_success_total": 1.0,
+        "generation_tokens_total": 256.0,
+        "request_prefill_time_seconds_sum": 0.32240525260567665,
+        "request_decode_time_seconds_sum": 2.840358255431056,
+        "time_to_first_token_seconds_sum": 0.3389606475830078,
+        "inter_token_latency_seconds_sum": 2.840358255431056,
+        "inter_token_latency_seconds_count": 255.0
+      }
+    },
+    {
+      "target_context": 4096,
+      "prompt_tokens": 4149,
+      "output_tokens": 256,
+      "ttft_s": 0.35386134684085846,
+      "e2e_s": 3.197382925078273,
+      "client_decode_tps": 89.7208846579013,
+      "end_to_end_tps": 80.06548042528658,
+      "stream_events": 256,
+      "metrics_deltas": {
+        "request_success_total": 1.0,
+        "generation_tokens_total": 256.0,
+        "request_prefill_time_seconds_sum": 0.3249429725110531,
+        "request_decode_time_seconds_sum": 2.8453620951622725,
+        "time_to_first_token_seconds_sum": 0.3477621078491211,
+        "inter_token_latency_seconds_sum": 2.8453620951622725,
+        "inter_token_latency_seconds_count": 255.0
+      }
+    },
+    {
+      "target_context": 16384,
+      "prompt_tokens": 16434,
+      "output_tokens": 256,
+      "ttft_s": 1.5087750423699617,
+      "e2e_s": 4.571061534807086,
+      "client_decode_tps": 83.3020151180489,
+      "end_to_end_tps": 56.004496559638646,
+      "stream_events": 256,
+      "metrics_deltas": {
+        "request_success_total": 1.0,
+        "generation_tokens_total": 256.0,
+        "request_prefill_time_seconds_sum": 1.432488139718771,
+        "request_decode_time_seconds_sum": 3.0695442613214254,
+        "time_to_first_token_seconds_sum": 1.4962477684020996,
+        "inter_token_latency_seconds_sum": 3.0695442613214254,
+        "inter_token_latency_seconds_count": 255.0
+      }
+    },
+    {
+      "target_context": 16384,
+      "prompt_tokens": 16436,
+      "output_tokens": 256,
+      "ttft_s": 1.5094947330653667,
+      "e2e_s": 4.569189485162497,
+      "client_decode_tps": 83.37887790693235,
+      "end_to_end_tps": 56.027442247975785,
+      "stream_events": 256,
+      "metrics_deltas": {
+        "request_success_total": 1.0,
+        "generation_tokens_total": 256.0,
+        "request_prefill_time_seconds_sum": 1.4440402463078499,
+        "request_decode_time_seconds_sum": 3.0659634172916412,
+        "time_to_first_token_seconds_sum": 1.498948097229004,
+        "inter_token_latency_seconds_sum": 3.0659634172916412,
+        "inter_token_latency_seconds_count": 255.0
+      }
+    }
+  ],
+  "kchatPoints": [
+    {
+      "language": "fr",
+      "inputTokens": 24969,
+      "outputTokens": 1162,
+      "seconds": 19.2,
+      "averageTps": 60.520833333333336,
+      "firstVisibleSeconds": 2.697241211310029,
+      "files": 0
+    },
+    {
+      "language": "en",
+      "inputTokens": 24962,
+      "outputTokens": 1136,
+      "seconds": 17.6,
+      "averageTps": 64.54545454545455,
+      "firstVisibleSeconds": 4.745596112683415,
+      "files": 0
+    }
+  ],
+  "method": {
+    "decode": "(completion_tokens - 1) / (last streamed model token - first streamed model token)",
+    "endToEnd": "completion_tokens / wall time, includes prefill",
+    "engineWorkload": "Serial idle-server requests, deterministic text, 256 output tokens, ignore_eos, thinking disabled; 64-token warmup excluded.",
+    "kchatWorkload": "Two real disposable-account text turns, French and English, normal KChat context and generation policy, no tools or files; account deleted.",
+    "limitations": "Fixed measured references only, not interpolated, extrapolated or used as a universal efficiency coefficient. No attribution of the remaining engine overhead to a single operator."
+  }
+}
