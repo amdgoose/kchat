@@ -304,3 +304,31 @@ the [measurement audit](SIMULATOR-PERF-AUDIT-20261201.md) remain available for
 reproducibility; they are not loaded, fitted or used by the V8 prediction UI.
 No numerical formulas, generic efficiencies, hardware presets or architecture
 profiles were retuned for this UI correction.
+
+
+## GPU/link transitions and saved scenarios (V9)
+
+Changing a GPU no longer leaves an incompatible vendor-specific link preset
+active. A named link that rejects the target GPU or GPU count is replaced by a
+conservative PCIe 4 x16 P2P baseline, with the whole preset applied and a visible
+notice. This is an editable hypothesis, not hardware detection; select or enter
+the actual fabric, bandwidth, topology and latency for the intended system.
+
+The same reconciliation runs on saved V1/V2/V3 configuration loading, JSON
+import, GPU-count changes and GPU comparison-button selection. Model, workload,
+precision and personal observation stay intact. Compatible named links retain
+their manual tuning; expert custom links are preserved. Incompatible link
+choices are disabled for the selected GPU/count. With one GPU the link selector
+is disabled and no irrelevant inter-GPU constraint is imposed.
+
+Selecting a single-APU preset adjusts the GPU count to its documented simulator
+limit with a notice. A manually entered unsupported APU cluster remains blocked.
+Physical engine rules are unchanged: memory overflow, context overflow, invalid
+tensor partitions and explicitly incompatible physical configurations still do
+not acquire an executable prediction. GPU comparison rows show the actual count
+and link used by each alternative scenario.
+
+Validation: 69 Node tests including 144 GPU-to-GPU transition pairs; browser
+reproduction of the stale MI210 bridge / MI355X screenshot; saved-state repair,
+import, comparison-button selection, custom-link preservation, single-GPU/APU
+behavior, four languages and responsive layouts; all 172 catalogue entries.
