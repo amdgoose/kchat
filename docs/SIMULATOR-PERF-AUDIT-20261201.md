@@ -1,5 +1,9 @@
 # Qwen3.6-35B-A3B: analytical bounds versus server measurements
 
+> Presentation superseded by V8: predictions are primary again; historical fixed
+> references are archived and no longer loaded by the UI. Users supply their own
+> optional observation, which never calibrates or replaces the prediction.
+
 Measured on 2026-12-01. The old 255.3 tok/s projection is not a measured or
 validated prediction of this deployment. The screenshot's 505 tok/s number is
 a simplified roofline bound; neither number should be presented as an expected

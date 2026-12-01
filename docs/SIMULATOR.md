@@ -279,6 +279,28 @@ establish measured tokens/s accuracy.
 GLM configuration: [official pinned source](https://huggingface.co/zai-org/GLM-5.3/blob/ba32f8c19c8738e2c57c71798c601d477a7bf844/config.json).
 
 
-## Measured server references (2026-12-01)
+## Prediction and optional comparison (V8)
 
-For Qwen3.6 BF16 on 2 MI210 with xGMI at batch 1, the UI now shows fixed measured server references before the analytical calculation. Two real KChat text turns measured 60.5 and 64.5 tok/s end to end; isolated engine decoding measured 83.3–91.7 tok/s across the tested contexts. These are dated workload-specific observations, not interpolation or a calibration of other GPUs/models. The simplified roofline calculation remains inspectable and is closed by default when this reference applies. See [protocol, results and limitations](SIMULATOR-PERF-AUDIT-20261201.md).
+The main throughput, TPOT, TTFT and response duration are analytical predictions
+from the selected model, GPU, links, workload and editable assumptions. They stay
+visible for every feasible configuration. The ideal bound is distinct from the
+prediction including the selected efficiencies and overheads. Infeasible memory,
+context, link and basic TP configurations still show no achievable throughput.
+
+The user may enter an optional observed decode throughput next to the prediction.
+It shows `(observed / predicted - 1) * 100`, observed minus predicted ms/token,
+the measured/predicted ratio and measured/ideal-bound ratio. These are comparison
+ratios, not hardware utilization or automatic attribution of the gap to the engine.
+Use the same model, precision, context, batch and decode-only timing definition.
+
+Changing or clearing the observation never changes physical inputs, predicted
+throughput/timings, comparison curves, or the fourth speed demo. Hypotheses must
+be changed explicitly by the user. Both measurement input fields are synchronized
+and persist/export with the ordinary simulator configuration.
+
+The previous fixed KChat benchmark tables and their automatic speed-demo
+substitution have been removed from the live simulator. Historical V7 assets and
+the [measurement audit](SIMULATOR-PERF-AUDIT-20261201.md) remain available for
+reproducibility; they are not loaded, fitted or used by the V8 prediction UI.
+No numerical formulas, generic efficiencies, hardware presets or architecture
+profiles were retuned for this UI correction.

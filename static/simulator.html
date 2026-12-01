@@ -6,20 +6,19 @@
   <meta name="description" content="Estimez le débit et la latence d’un LLM local selon le modèle, les GPU, le contexte et le batching. Comparez vos mesures aux limites théoriques.">
   <title>Simulateur de performance LLM · KChat</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/simulator-v7.css?v=7">
-  <script defer src="/static/simulator-locale-data-v7.js?v=7"></script>
+  <link rel="stylesheet" href="/static/simulator-v8.css?v=8">
+  <script defer src="/static/simulator-locale-data-v8.js?v=8"></script>
   <script defer src="/static/simulator-locale-v3.js?v=3"></script>
   <script defer src="/static/simulator-catalog-v6.js?v=6"></script>
   <script defer src="/static/simulator-engine-v6.js?v=6"></script>
-  <script defer src="/static/simulator-measurements-v7.js?v=7"></script>
-  <script defer src="/static/simulator-v7.js?v=7"></script>
+  <script defer src="/static/simulator-v8.js?v=8"></script>
 </head>
 <body>
   <a class="skip" href="#results">Aller aux résultats</a>
   <header class="site-header"><a href="/" class="brand"><span class="brand-mark">K<span>·</span></span><span>Khassoum<small>CORPORATION</small></span></a><nav aria-label="Navigation principale"><a href="/">← Retour à KChat</a><a href="#method">Méthode &amp; sources</a></nav><label class="sim-language-label"><span class="sr-only">Langue</span><select id="sim-language" aria-label="Langue"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option></select></label><span class="local-badge"><span aria-hidden="true">●</span> Calcul local</span></header>
   <main>
-    <section class="intro"><div><p class="eyebrow">KCHAT / INFRA LAB · V1.3</p><h1>Combien de tokens<br>pour votre matériel ?</h1><p class="lead">Explorez le débit, la latence et les limites de votre configuration.<br>Un modèle physique transparent, que vos mesures viennent affiner.</p></div><div class="intro-note"><span class="note-number">01 / SIMULER</span><p>Choisissez un modèle et un GPU.<br>Ajustez les hypothèses. Comparez.</p><a href="#speed-lab">Ressentir la vitesse ↓</a></div></section>
-    <p class="projection-note">Projections non calibrées : les débits ne sont pas des mesures de KChat. Son compteur moyen inclut le préfill et les outils ; comparez des mesures de décodage dans les mêmes conditions.</p>
+    <section class="intro"><div><p class="eyebrow">KCHAT / INFRA LAB · V1.4</p><h1>Combien de tokens<br>pour votre matériel ?</h1><p class="lead">Explorez le débit, la latence et les limites de votre configuration.<br>Un modèle physique transparent, que vos mesures viennent affiner.</p></div><div class="intro-note"><span class="note-number">01 / SIMULER</span><p>Choisissez un modèle et un GPU.<br>Ajustez les hypothèses. Comparez.</p><a href="#speed-lab">Ressentir la vitesse ↓</a></div></section>
+    <p class="projection-note">Prédiction calculée à partir de vos paramètres. Ajoutez votre propre mesure pour évaluer l’écart ; elle ne modifie jamais la prédiction. Comparez le décodage dans les mêmes conditions de contexte, batch et précision.</p>
     <div class="workspace">
       <aside class="controls" aria-label="Paramètres du simulateur">
         <div class="panel-head"><h2>Votre configuration</h2><button id="reset" type="button" class="text-button">Réinitialiser</button></div>
@@ -36,18 +35,16 @@
         <p id="config-feedback" class="feedback" role="status"></p>
       </aside>
       <section id="results" class="results" tabindex="-1" aria-labelledby="results-title">
-        <div class="results-heading"><div><p class="eyebrow">PROJECTION DE DÉCODAGE · NON CALIBRÉE</p><h2 id="results-title">Une séquence, à ce contexte</h2></div><span id="bottleneck" class="pill"></span></div>
+        <div class="results-heading"><div><p class="eyebrow">PRÉDICTION DE DÉCODAGE</p><h2 id="results-title">Une séquence, à ce contexte</h2></div><span id="bottleneck" class="pill"></span></div>
         <p id="validation" class="validation" role="alert" hidden></p>
         <div id="result-content"><p id="projection-quality" class="hint" role="status"></p><p id="projection-feasibility" class="validation" hidden></p>
-          <article id="measured-reference" class="measured-reference chart-panel" hidden aria-labelledby="measured-title"></article>
-          <details id="analytical-results" class="analytical-results" open><summary>Calcul analytique simplifié · non calibré</summary><p class="hint">Ce calcul combine des plafonds mémoire et calcul. Il ne reproduit pas les temps des petits noyaux, leur enchaînement, ni le coût réel du moteur. Il peut surestimer fortement le débit.</p>
           <div class="metrics" id="metrics">
             <article class="metric primary-metric"><span id="rate-label">Débit projeté / utilisateur</span><div><strong id="rate">—</strong> <span class="unit">tok/s</span></div><p id="ideal-rate"></p></article>
             <article class="metric"><span>Entre deux tokens · TPOT</span><div><strong id="tpot">—</strong> <span class="unit">ms</span></div><p id="aggregate"></p></article>
             <article class="metric"><span>Premier token visible · TTFT</span><div><strong id="ttft">—</strong> <span class="unit">s</span></div><p>Préfill + attente + éventuel raisonnement</p></article>
             <article class="metric"><span>Réponse complète</span><div><strong id="e2e">—</strong> <span class="unit">s</span></div><p id="response-length"></p></article>
           </div>
-          </details>
+          <article class="observation" id="observation"><div><p class="eyebrow">VOTRE MESURE · FACULTATIVE</p><h3>Comparer à votre moteur</h3><label for="observed-inline">Débit mesuré par utilisateur<input id="observed-inline" type="number" min="0" max="100000" step="any" inputmode="decimal" placeholder="Ex. 65" autocomplete="off"><span class="hint">tok/s · décodage seul, hors préfill et attente</span></label><p class="hint">La mesure sert uniquement à comparer. Ajustez vous-même les hypothèses pour explorer les limites et les pistes d’optimisation.</p></div><div id="observed-output" aria-live="polite"></div></article>
           <details class="audit" id="theoretical-panel" hidden><summary>Calcul théorique pour le dimensionnement</summary><p class="hint">Ce calcul suppose que tous les poids et caches sont accessibles en mémoire GPU. Il ne prédit ni la vitesse ni la durée d’une exécution avec offload CPU/RAM. Aucun score réalisable n’est annoncé pour la configuration actuelle.</p><div id="theoretical-values" class="table-scroll"></div></details><div class="capacity-advice warnings" id="capacity-advice" hidden></div><div class="memory-panel" id="memory-panel"><div class="memory-top"><h3>Budget mémoire <span>/ par GPU</span></h3><strong id="memory-label"></strong></div><div id="memory-bar" class="memory-bar" role="img" aria-label="Répartition de la VRAM"></div><div id="memory-legend" class="legend"></div><p id="memory-note" class="hint"></p></div>
           <div id="warnings" class="warnings"></div>
           <article id="interconnect-panel" class="chart-panel">
@@ -61,7 +58,7 @@
           </article>
           <article class="chart-panel"><div class="chart-heading"><div><p class="eyebrow">01 / LES LIMITES PHYSIQUES</p><h3>Roofline &amp; intensité arithmétique</h3></div><span id="intensity" class="pill"></span></div><p class="hint">Plafonds agrégés de la configuration. Le point de décodage inclut les surcoûts ; les deux axes sont logarithmiques.</p><div id="roofline" class="chart"></div><div class="legend"><span><i class="key ideal"></i>Plafond théorique</span><span><i class="key estimate"></i>Avec efficacités saisies</span><span><i class="key point"></i>Décodage estimé</span><span><i class="key measured"></i>Décodage observé (si renseigné)</span></div></article>
           <div class="chart-pair"><article class="chart-panel"><div class="chart-heading"><div><p class="eyebrow">02 / LONGUEUR DU CONTEXTE</p><h3>La mémoire a un coût</h3></div></div><div id="context-chart" class="chart"></div><p class="hint">Débit par utilisateur, même batch. Les points hors capacité VRAM ou contexte ne sont pas tracés.</p><details><summary>Données du graphique</summary><div id="context-data" class="table-scroll"></div></details></article><article class="chart-panel"><div class="chart-heading"><div><p class="eyebrow">03 / REQUÊTES EN PARALLÈLE</p><h3>Débit total ≠ vitesse individuelle</h3></div></div><div id="batch-chart" class="chart"></div><div class="legend"><span><i class="key estimate"></i>Total</span><span><i class="key secondary"></i>Par utilisateur</span></div><details><summary>Données du graphique</summary><div id="batch-data" class="table-scroll"></div></details></article></div>
-          <article class="observation"><div><p class="eyebrow">CONFRONTER AU RÉEL</p><h3>Quelle efficacité obtenez-vous ?</h3><p class="hint">Renseignez dans les paramètres un débit de décodage observé <b>par séquence</b>, au même contexte, batch et format. Excluez le préfill et l’attente de cette mesure.</p></div><div id="observed-output"><p>Ajoutez votre mesure pour comparer.</p></div></article>
+
           <details class="audit"><summary>Ouvrir le détail des calculs</summary><div id="calculation-details" class="table-scroll"></div><p class="hint">Les temps mémoire et calcul se recouvrent idéalement : on retient leur maximum, puis on ajoute les communications et le surcoût séquentiel. Ils ne s’additionnent pas tous.</p></details>
           <article class="comparison"><div class="chart-heading"><div><p class="eyebrow">À HYPOTHÈSES IDENTIQUES</p><h3>Changer de GPU, qu’est-ce que ça donne ?</h3></div></div><div id="gpu-comparison" class="table-scroll"></div><p class="hint">Même modèle, contexte, nombre de GPU et efficacités. Seuls la capacité, la bande passante et les TFLOPS BF16 denses changent. Le lien inter-GPU reste l’hypothèse saisie ; ce tableau n’est pas un benchmark.</p></article>
         </div>
