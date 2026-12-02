@@ -40,6 +40,7 @@ async function api(path, body, options = {}) {
 }
 function notice(id, text, error = false) { $(id).hidden = !text; $(id).textContent = text; $(id).classList.toggle('error', error); }
 function showAuth(next) {
+  if(typeof profilerLogout==='function')profilerLogout();
   if(typeof stopAccountUsage==='function')stopAccountUsage();
   mode = next; $('workspace').hidden = true; $('auth').hidden = false;
   const reg = mode === 'register', login = mode === 'login', reset = mode === 'reset' || mode === 'phonecode', activate = mode === 'activate';
@@ -108,6 +109,7 @@ async function boot() {
     if(typeof startAccountUsage==='function')startAccountUsage();
     await refreshSessions(); newChat();
     if (typeof productBoot === 'function') await productBoot();
+    if (typeof profilerBoot === 'function') await profilerBoot();
   } catch (_) { showAuth('login'); }
 }
 $('logout').onclick = async () => { try { await api('/auth/logout', {}); me = null; current = null; files = []; showAuth('login'); } catch(e) { notice('chat-error', e.message, true); } };

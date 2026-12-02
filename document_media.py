@@ -10,7 +10,12 @@ import turn_policy
 IMAGE=re.compile(r'!\[([^\]\n]*)\]\(([^\s)]+)\)')
 
 def asset(u,reference,max_edge=700):
-    file=account.file_for(u,reference)
+    # Models sometimes append an image extension to the real attachment ID.
+    # Resolve only that exact owned ID; never guess a different image or a path.
+    alias=re.fullmatch(r'([a-f0-9]{48})\.((?i:png|jpg|jpeg|webp|gif))',reference)
+    file=account.file_for(u,alias[1] if alias else reference)
+    if alias and alias[2].lower() not in {'image/png':('png',),'image/jpeg':('jpg','jpeg'),'image/webp':('webp',),'image/gif':('gif',)}.get(file['mime'],()):
+        raise ValueError('L’extension de la référence ne correspond pas à cette image du compte.')
     if not file['mime'].startswith('image/'):raise ValueError('La photo doit être une image du compte.')
     data=file['path'].read_bytes()
     if len(data)>20_000_000:raise ValueError('Image du document limitée à 20 Mo.')

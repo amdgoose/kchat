@@ -1,0 +1,15 @@
+[Unit]
+Description=KChat supervised on-demand full roofline %i
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/arnaud/HERMES/tools/kchat
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/usr/bin/systemctl --user stop kchat-regression-check.timer
+ExecStart=/home/arnaud/HERMES/.venv/bin/python /home/arnaud/HERMES/tools/kchat/gpu_profiler_maintenance.py run %i
+ExecStopPost=/home/arnaud/HERMES/.venv/bin/python /home/arnaud/HERMES/tools/kchat/gpu_profiler_maintenance.py restore %i
+ExecStopPost=/usr/bin/systemctl --user start kchat-regression-check.timer
+TimeoutStartSec=45min
+TimeoutStopSec=15min
+KillMode=control-group
+UMask=0077

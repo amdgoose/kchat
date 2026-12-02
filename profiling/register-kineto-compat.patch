@@ -1,0 +1,19 @@
+--- a/projects/rocprofiler-register/source/lib/rocprofiler-register/rocprofiler_register.cpp
++++ b/projects/rocprofiler-register/source/lib/rocprofiler-register/rocprofiler_register.cpp
+@@ -480 +480,15 @@
+-    bool _found_tool =
++    // KChat compatibility: an idle Kineto exported by libtorch_cpu must not take
++    // ownership of the SDK before a requested rocprofv3 attachment. Keep all
++    // explicit tool selection and every non-Kineto client on the upstream path.
++    auto _is_idle_kineto = [](const void* symbol) {
++        if(!symbol) return true;
++        Dl_info info{};
++        return dladdr(symbol, &info) != 0 && info.dli_fname &&
++               fs::path{info.dli_fname}.filename() == "libtorch_cpu.so";
++    };
++    bool _defer_kineto = common::get_env("KCHAT_ROCP_DEFER_KINETO", false) &&
++                        common::get_env("ROCP_TOOL_ATTACH", false) &&
++                        !_force_tool && _rocp_tool_libs.empty() && _rocp_reg_lib.empty() &&
++                        _is_idle_kineto(_configure_func) &&
++                        _is_idle_kineto(reinterpret_cast<const void*>(rocprofiler_configure));
++    bool _found_tool = !_defer_kineto &&

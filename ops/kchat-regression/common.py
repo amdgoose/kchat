@@ -39,7 +39,7 @@ def fingerprint(cfg):
             if path.is_file() and (path.suffix in ('.py','.js','.css','.yaml','.toml','.json','.md','.lock') or path.name=='requirements.txt') and (path.suffix!='.md' or path.name in ('SOUL.md','AGENTS.md','SKILL.md')) and not path.name.startswith('test_') and '__pycache__' not in path.parts:
                 files[label+'/'+str(path.relative_to(root))]=hashlib.sha256(path.read_bytes()).hexdigest()
     app=cfg['app'];core=cfg['core'];suite=Path(__file__).parent
-    collect('kchat',app,list(app.glob('*'))+[p for name in ['plugins','sandbox','static'] for p in (app/name).rglob('*')])
+    collect('kchat',app,list(app.glob('*'))+[p for name in ['plugins','sandbox','static','profiling'] for p in (app/name).rglob('*')])
     collect('hermes',core,[p for name in ['agent','gateway','hermes_cli','plugins','tools'] for p in (core/name).rglob('*')]+list(core.glob('*.py'))+[core/'pyproject.toml',core/'uv.lock'])
     collect('recipe',suite,list(suite.glob('*.py'))+list((suite/'tests').glob('*.py')))
     craft=cfg['app'].parent/'craft-pilot'

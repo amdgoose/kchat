@@ -6,7 +6,7 @@ import httpx,hermes_yaml as yaml
 import reply_language_detection as detection
 
 CONFIG=Path('/home/arnaud/HERMES/.hermes-web/config.yaml')
-PROTECTED=re.compile(r'(?ms)^\s*(`{3,}|~{3,})[^\n]*\n.*?^\s*\1\s*$|`[^`\n]*`|\[[^\]\n]*\]\([^\n)]*\)|\b(?:https?://|kchat://)[^\s<>]+|\b[a-f0-9]{24,64}\b|\b\d+(?:[.,]\d+)*\b')
+PROTECTED=re.compile(r'(?ms)^\s*(`{3,}|~{3,})[^\n]*\n.*?^\s*\1\s*$|`[^`\n]*`|(?<!!)\[[^\]\n]*\]\([^\n)]*\)|(?<=\]\()[^\n)]*(?=\))|\b(?:https?://|kchat://)[^\s<>]+|\b[a-f0-9]{24,64}\b|\b\d+(?:[.,]\d+)*\b')
 NUMBERS=re.compile(r'\b\d+(?:[.,]\d+)*\b')
 
 class Stream:
@@ -55,9 +55,13 @@ async def translate(text,target):
     if not isinstance(value,str) or not value.strip():raise ValueError('Language repair was empty')
     return value
 
+def wrong_language(text,target):
+    # Image alt text is prose; destinations, code, identifiers and numbers are data.
+    visible=PROTECTED.sub(' ',text)
+    return any(language and language!=target for paragraph in visible.split('\n\n') if (language:=detection.detect(paragraph)))
+
 async def enforce(text,target):
-    detected=detection.detect(text)
-    if not text or not detected or detected==target or target not in detection.NAMES.values():return text
+    if not text or target not in detection.NAMES.values() or not wrong_language(text,target):return text
     saved=[]
     def protect(match):
         token='KCHAT_KEEP_'+str(len(saved)).zfill(4);saved.append((token,match.group()));return token
@@ -68,8 +72,7 @@ async def enforce(text,target):
             if translated.count(token)!=1:raise ValueError('A protected span changed')
             translated=translated.replace(token,original)
         if Counter(NUMBERS.findall(translated))!=Counter(NUMBERS.findall(text)):raise ValueError('Numbers changed in language repair')
-        language=detection.detect(translated)
-        if language and language!=target:raise ValueError('Language repair returned the wrong language')
+        if wrong_language(translated,target):raise ValueError('Language repair returned the wrong language')
         return translated
     except (OSError,ValueError,KeyError,httpx.HTTPError):
         logging.getLogger('kchat.reply_language').warning('Final response language repair unavailable')

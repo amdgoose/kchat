@@ -191,6 +191,21 @@ def result_for(row,u):
         'instruction':('Ce fichier Office a été rouvert ; texte et cellules vérifiés contre la source. Le rendu visuel Office n’a pas été contrôlé. Il est joint automatiquement. Ne le réexporte pas et ne relance pas Documents.' if report.get('format') in ('docx','xlsx') else 'Ce PDF complet a passé les contrôles de contenu, de géométrie et le contrôle visuel de chaque page. Il est joint automatiquement au chat. Pour un envoi explicitement demandé, utilise exactement cet attachment_id avec file_type=pdf. Ne génère/exporte/envoie aucune ancienne version. Ne relance pas Documents si success=true.')}
 
 
+def request_key(args,u):
+    if 'request_id' in args:
+        key=args['request_id']
+    else:
+        # Creation IDs are plumbing: omission must not cause another model turn.
+        # Scope the deterministic key to the real owner, session and human turn.
+        with account.db() as db:
+            turn=db.execute("SELECT m.id FROM messages m JOIN sessions s ON s.id=m.session WHERE m.session=? AND s.owner=? AND m.role='user' ORDER BY m.id DESC LIMIT 1",(u['session'],u['id'])).fetchone()
+        if not turn:raise ValueError('Une demande utilisateur actuelle est requise pour créer le document.')
+        value=json.dumps([u['id'],u['session'],turn[0],args],sort_keys=True,ensure_ascii=False)
+        key='auto-doc-'+hashlib.sha256(value.encode()).hexdigest()[:48]
+    if not isinstance(key,str) or not re.fullmatch('[A-Za-z0-9_-]{8,80}',key):raise ValueError('request_id Documents requis, 8-80 caractères.')
+    return key
+
+
 async def create(args,native):
     import document_renderer as renderer
     import personal_tools
@@ -201,8 +216,7 @@ async def create(args,native):
     import turn_policy
     turn_policy.guard_document(u,kind)
     if not isinstance(args,dict) or set(args)-allowed:raise ValueError('Paramètres Documents invalides.')
-    key=args.get('request_id','');title=args.get('title','')
-    if not isinstance(key,str) or not re.fullmatch('[A-Za-z0-9_-]{8,80}',key):raise ValueError('request_id Documents requis, 8-80 caractères.')
+    key=request_key(args,u);title=args.get('title','')
     if not isinstance(title,str) or len(title)>160 or re.search(r'<[^>]+>',title):raise ValueError('Titre Documents invalide.')
     content=source_content(args,u)
     import document_media

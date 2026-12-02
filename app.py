@@ -1156,6 +1156,8 @@ powerpoint_templates.register(sys.modules[__name__])
 video_sequences.register(sys.modules[__name__])
 admin_accounts.register(sys.modules[__name__])
 native_windows_api.register(sys.modules[__name__])
+import gpu_profiling
+gpu_profiling.register(sys.modules[__name__])
 app.mount('/static', StaticFiles(directory=BASE / 'static'), name='static')
 
 @app.get('/simulator', include_in_schema=False)

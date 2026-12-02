@@ -1,0 +1,11 @@
+[Unit]
+Description=Restore KChat model after interrupted profiling %i
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/arnaud/HERMES/tools/kchat
+ExecStart=/home/arnaud/HERMES/.venv/bin/python /home/arnaud/HERMES/tools/kchat/gpu_profiler_maintenance.py restore %i
+ExecStopPost=/usr/bin/systemctl --user start kchat-regression-check.timer
+TimeoutStartSec=15min
+UMask=0077
