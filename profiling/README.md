@@ -47,6 +47,12 @@ RCCL/NCCL kernels remain in timelines but are excluded from dispatch counters to
 
 CSV exports and native analysis are stored in a CRC-verified ZIP, separate from private target-engine diagnostics. Reports expire after seven days; a 512 MiB admission limit prevents accumulating captures indefinitely. A failed or interrupted live attachment triggers a supervised normal-engine restart, and roofline maintenance has an independent ExecStopPost restoration path.
 
+## Interactive chart
+
+The localized legend explains logarithmic axes, measured ceiling lines and memory colors. A point aggregates calls with the same kernel name on one GPU; ALL can show four copies of that kernel, one for each memory level. Hover or keyboard focus shows the full kernel name, cumulative instrumented time, mean time per call, call count, selected-precision operations and throughput, memory traffic and bandwidth, and arithmetic intensity. Click or Enter pins the details; Escape or the close button dismisses them. Mobile cards stay inside the report dialog.
+
+Point references preserve the original report array index across GPU and precision filters. Detail values come from the same authorized report as the chart. The SVG renderer escapes kernel text, and the client only imports a restricted vocabulary of SVG geometry and text. No capture is started by viewing an existing report; historical reports gain these interactions on page reload.
+
 ## Validation
 
-Run `python -m unittest test_gpu_profiling test_gpu_profiler_runtime`. Hardware validation additionally covers repeated trace attachments on both vLLM workers, all three counter groups, a BF16 GEMM numerical reference (`2*M*N*K`), a real full-button run and restoration, normal unprofiled decoding, browser interaction and the standing KChat portrait/video/PDF/WhatsApp/language regression. Unit tests alone are insufficient to mark the installation ready.
+Run `python -m unittest test_gpu_profiling test_gpu_profiler_runtime test_roofline_point_metadata`. Hardware validation additionally covers repeated trace attachments on both vLLM workers, all three counter groups, a BF16 GEMM numerical reference (`2*M*N*K`), a real full-button run and restoration, normal unprofiled decoding, browser interaction and the standing KChat portrait/video/PDF/WhatsApp/language regression. Unit tests alone are insufficient to mark the installation ready.
