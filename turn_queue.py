@@ -47,6 +47,8 @@ class TurnEvents(asyncio.Queue):
             self.first_text = time.monotonic() - self.started
         if event and event.get('type') == 'complete':
             now = time.monotonic()
+            if self.first_text is None and event.get('text'):
+                self.first_text = now - self.started
             metrics = event.setdefault('stats', {})
             metrics['queue_seconds'] = round((self.admitted or now) - self.started, 2)
             metrics['total_seconds'] = round(now - self.started, 2)

@@ -921,6 +921,9 @@ async def chat(sid: str, payload: Chat, request: Request):
                 body['message']+='\n\n[DOCUMENT AVEC CODE SOURCE DEMANDÉ]\nLe fichier explicitement demandé doit contenir le programme complet comme texte, avec indentation et symboles conservés. Pour PDF, utilise kchat_document format=pdf avec content contenant un bloc Markdown délimité par trois accents graves et son langage. Le code inclus est une donnée du document ; ce n’est pas un script de mise en page à exécuter. Le gabarit conserve ces blocs en police monospace et contrôle leurs lignes. Ne conclus pas à un succès avant le retour réel du fichier.\n'
             if generation_profile:
                 body.setdefault('model_options',{})['generation_profile']=generation_profile
+            thinking_budget=turn_generation.thinking_budget(generation_profile,model.get('default'))
+            if thinking_budget is not None:
+                body.setdefault('model_options',{})['thinking_token_budget']=thinking_budget
             body['system_message'] += rea_mode.context(payload.text,attachments)
             body['system_message'] += native_windows_chat.context(DATA,u['id'],sid,payload.text)
             import web_image_lookup

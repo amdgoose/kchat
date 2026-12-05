@@ -12,9 +12,9 @@ NUMBERS=re.compile(r'\b\d+(?:[.,]\d+)*\b')
 class Stream:
     """Check the initial prose of each tool segment before displaying tokens.
 
-    Short answers wait for the validated final event. Long answers in the
-    selected language keep streaming; code/uncertain language waits at most
-    256 characters. A detected mismatch waits for final language repair.
+    Release confidently identified complete short sentences early. Each such
+    sentence is checked independently, so a greeting never unlocks a reply in
+    another language. Fenced code is data; following prose is checked again.
     """
     def __init__(self,target):
         self.target=target
@@ -23,23 +23,55 @@ class Stream:
     def reset(self):
         self.pending=''
         self.allowed=None
+        self.fence=None
+        self.code_line=''
+        self.early_prefix=False
+
+    def _prose(self, text):
+        self.pending+=text
+        released=[]
+        while self.pending:
+            if self.early_prefix and self.pending.isspace():
+                released.append(self.pending);self.pending='';break
+            # A complete, independently identifiable short sentence need not
+            # wait for the prose threshold or the final event.
+            match=re.match(r'(?s)^(.*?[.!?。！？](?:\s+|$))',self.pending)
+            if match and len(match[1].strip())>=4 and detection.detect(match[1])==self.target:
+                self.early_prefix=True
+                released.append(match[1]);self.pending=self.pending[len(match[1]):]
+                continue
+            if len(self.pending)<80:break
+            language=detection.detect(self.pending)
+            if language and language!=self.target:
+                self.pending='';self.allowed=False;break
+            if language==self.target or len(self.pending)>=256:
+                released.append(self.pending);self.pending='';self.allowed=True
+            break
+        return ''.join(released)
 
     def feed(self,text):
         if self.allowed is False:return ''
         if self.allowed is True:return text
-        self.pending+=text
-        if len(self.pending)<80:return ''
-        language=detection.detect(self.pending)
-        if language and language!=self.target:
-            self.pending=''
-            self.allowed=False
-            return ''
-        if language==self.target or len(self.pending)>=256:
-            result=self.pending
-            self.pending=''
-            self.allowed=True
-            return result
-        return ''
+        if self.fence:
+            # Retain only the current partial line, to recognize a split closing
+            # fence without accidentally unlocking subsequent foreign prose.
+            self.code_line+=text
+            out=''
+            while '\n' in self.code_line:
+                line,self.code_line=self.code_line.split('\n',1)
+                out+=line+'\n'
+                if re.fullmatch(r'\s*'+re.escape(self.fence[0])+r'{'+str(len(self.fence))+r',}\s*',line):
+                    tail=self.code_line;self.code_line='';self.fence=None
+                    return out+self.feed(tail)
+            return out
+        # Only a fence at the beginning of a not-yet-released prose segment is
+        # bypassed. The privacy filter still runs before this class.
+        candidate=self.pending+text
+        opening=re.match(r'^\s*(`{3,}|~{3,})[^\n]*\n',candidate)
+        if opening:
+            self.pending='';self.fence=opening[1]
+            return opening[0]+self.feed(candidate[opening.end():])
+        return self._prose(text)
 
 async def translate(text,target):
     cfg=yaml.safe_load(CONFIG.read_text())['model']

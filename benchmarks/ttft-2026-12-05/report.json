@@ -1,0 +1,179 @@
+{
+  "date": "2026-12-05",
+  "scope": "First visible answer text, not first engine token",
+  "method": "Actual SSE over localhost HTTP, two fresh KChat conversations per phase, same temporary account and four prompts; model already resident. Output sampling is unseeded. First nonempty delta or complete counts, status messages do not.",
+  "limitations": [
+    "Two repetitions provide an operational comparison, not a statistically established bound.",
+    "Server measurements exclude the user computer and WAN latency. TLS/nginx streaming verified on loopback with hostname and certificate validation because the server cannot hairpin to its public address.",
+    "Complex reasoning, prefill of a cold long context, tools, media and queueing can still take longer.",
+    "A 512-token default reasoning cap was tested and rejected; general/default reasoning stays unchanged. Only the existing precise Qwen3.6 profile gets a 2048 hidden-token cap. Visible-answer capacity remains unchanged."
+  ],
+  "production": [
+    {
+      "case": "greeting",
+      "before_s": [
+        3.0091399680823088,
+        2.9408079273998737
+      ],
+      "after_s": [
+        2.6711865719407797,
+        1.3551471177488565
+      ],
+      "before_median_s": 2.9749739477410913,
+      "after_median_s": 2.013166844844818,
+      "reduction_pct": 32.32993363274919
+    },
+    {
+      "case": "short_fact",
+      "before_s": [
+        4.798120072111487,
+        3.5255258046090603
+      ],
+      "after_s": [
+        2.072091268375516,
+        2.0095131937414408
+      ],
+      "before_median_s": 4.161822938360274,
+      "after_median_s": 2.0408022310584784,
+      "reduction_pct": 50.963742060046926
+    },
+    {
+      "case": "explanation",
+      "before_s": [
+        5.9767785761505365,
+        7.887122984975576
+      ],
+      "after_s": [
+        1.45884863846004,
+        1.0676642283797264
+      ],
+      "before_median_s": 6.9319507805630565,
+      "after_median_s": 1.2632564334198833,
+      "reduction_pct": 81.77632136451388
+    },
+    {
+      "case": "english",
+      "before_s": [
+        7.418356681242585,
+        6.286815403029323
+      ],
+      "after_s": [
+        1.4544445592910051,
+        1.3579047657549381
+      ],
+      "before_median_s": 6.852586042135954,
+      "after_median_s": 1.4061746625229716,
+      "reduction_pct": 79.479649669825
+    }
+  ],
+  "tls_ingress": [
+    {
+      "case": "greeting",
+      "ttft_s": 1.3230006340891123
+    },
+    {
+      "case": "short_fact",
+      "ttft_s": 2.0292287450283766
+    },
+    {
+      "case": "explanation",
+      "ttft_s": 1.0587169285863638
+    },
+    {
+      "case": "english",
+      "ttft_s": 1.5702963676303625
+    }
+  ],
+  "lab": {
+    "cases": 22,
+    "all_functional_checks_pass": true,
+    "code_numeric_tests": [
+      {
+        "case": "code",
+        "repeat": 0,
+        "original_harness_quality": true,
+        "numerical_validation": true,
+        "note": ""
+      },
+      {
+        "case": "code_sort",
+        "repeat": 0,
+        "original_harness_quality": true,
+        "numerical_validation": true,
+        "note": ""
+      },
+      {
+        "case": "mandelbrot",
+        "repeat": 0,
+        "original_harness_quality": true,
+        "numerical_validation": true,
+        "note": ""
+      },
+      {
+        "case": "sieve",
+        "repeat": 0,
+        "original_harness_quality": false,
+        "numerical_validation": true,
+        "note": "Independent validator allows safe enumerate builtin; original harness omitted it."
+      },
+      {
+        "case": "code",
+        "repeat": 1,
+        "original_harness_quality": true,
+        "numerical_validation": true,
+        "note": ""
+      },
+      {
+        "case": "code_sort",
+        "repeat": 1,
+        "original_harness_quality": true,
+        "numerical_validation": true,
+        "note": ""
+      },
+      {
+        "case": "mandelbrot",
+        "repeat": 1,
+        "original_harness_quality": true,
+        "numerical_validation": true,
+        "note": ""
+      },
+      {
+        "case": "sieve",
+        "repeat": 1,
+        "original_harness_quality": false,
+        "numerical_validation": true,
+        "note": "Independent validator allows safe enumerate builtin; original harness omitted it."
+      }
+    ],
+    "original_checker_issue": "Sieve outputs were correct; the initial safe execution harness lacked enumerate. Raw verdicts retained and independent numeric revalidation recorded."
+  },
+  "unit_tests_passed": 54,
+  "native_helper_tests_passed": 4,
+  "protected_services_unchanged": true,
+  "changes": [
+    "Release confidently identified complete short sentences and fenced code before final completion; recheck prose after a code block.",
+    "Use direct generation for explicitly short, tool-free informational requests; exclude calculations, code, diagnostics and analyses.",
+    "Bound hidden reasoning in existing precise Qwen3.6 turns at 2048 tokens; preserve model, MoE/GEMV, tool schemas, history and visible output capacity.",
+    "Record first visible text for final-only replies instead of storing an unavailable value."
+  ],
+  "regression": {
+    "status": "PASS",
+    "version": "50ab6d2ca7147e971943f452a6796ab60323094698b10d01fd68acc52d432b7b",
+    "run_id": "20261205-121559-50ab6d2ca7",
+    "cleanup_complete": true,
+    "steps": [
+      "greeting",
+      "portrait",
+      "speaking_video",
+      "pdf",
+      "language",
+      "whatsapp"
+    ]
+  },
+  "postdeployment_answers_reviewed": {
+    "cases": 8,
+    "correct_language_and_instructions": true,
+    "notes": "French explanations contain four sentences; English explanations contain three; capitals correct. Manual review of synthetic outputs."
+  },
+  "model_gemv_and_media_preserved": true
+}

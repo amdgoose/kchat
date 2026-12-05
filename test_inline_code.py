@@ -60,7 +60,7 @@ class ChatRequestTests(unittest.TestCase):
                 self.assertIn('"type": "complete"',response.text)
         self.assertEqual(captured[0]['model_options']['tool_choice'],'none')
         self.assertIn('[LIVRABLE CODE DANS LE CHAT]',captured[0]['message'])
-        self.assertNotIn('model_options',captured[1])
+        self.assertNotEqual(captured[1].get('model_options',{}).get('tool_choice'),'none')
         self.assertNotIn('[LIVRABLE CODE DANS LE CHAT]',captured[1]['message'])
         self.assertEqual(captured[0]['system_message'],captured[1]['system_message'])
 
