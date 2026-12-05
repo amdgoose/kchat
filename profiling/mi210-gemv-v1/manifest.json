@@ -1,0 +1,23 @@
+{
+  "profile": "mi210-gemv-v1",
+  "model": "Qwen3.6-35B-A3B",
+  "dtype": "bfloat16",
+  "accumulation": "float32",
+  "tensor_parallel_size": 2,
+  "architecture": "gfx90a",
+  "shape": [
+    1,
+    124160,
+    2048
+  ],
+  "tile_rows": 4,
+  "num_warps": 4,
+  "fusions_enabled": false,
+  "original_utils_sha256": "514076151e2a81b461e362087f6520120befea511c1ecc4cd375fbfff9fa7e37",
+  "validated_experiment": "gemv-fusion-mi210-20261205",
+  "tested_kernel_math_AST_identical": true,
+  "files": {
+    "kchat_mi210_gemv.py": "27bcf0526265ea917801f0ec303d5579ee03a4dc87b8c841be41527a67f1a9b3",
+    "utils.py": "97a2e864925ad578db98f378f430e7c17fc2ace6d367f20201c555afcb9409fe"
+  }
+}

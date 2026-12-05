@@ -48,11 +48,20 @@ def export_video(source,target,crop,audio_mode='speech'):
         subprocess.run(['ffmpeg','-y','-v','error','-i',str(source),'-map','0:v:0','-c:v','copy','-an','-movflags','+faststart',str(target)],check=True,timeout=180)
     else:shutil.copy2(source,target)
 
+def prepare_prompt(args):
+    audio_mode=video_sound.mode(args.get('human_request',args['prompt']),args.get('previous_requests',()))
+    visual=args['prompt']
+    if audio_mode=='speech' and args.get('dialogue_text'):
+        import video_dialogue
+        language=args.get('dialogue_language','fr')
+        line=video_dialogue.validate(args['dialogue_text'],language)
+        visual=video_dialogue.continuation_prompt(visual,line,language)
+    return video_sound.prompt(visual,audio_mode),audio_mode
+
 def main():
     from gradio_client import Client, handle_file
     args=json.load(sys.stdin)
-    audio_mode=video_sound.mode(args.get('human_request',args['prompt']),args.get('previous_requests',()))
-    args['prompt']=video_sound.prompt(args['prompt'],audio_mode)
+    args['prompt'],audio_mode=prepare_prompt(args)
     crop=None
     with tempfile.TemporaryDirectory(prefix='kchat-video-reference-') as temporary:
         source=args.get('image')

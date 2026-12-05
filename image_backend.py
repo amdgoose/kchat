@@ -48,6 +48,13 @@ def generate_video(args, session_id=None, **kwargs):
         payload = {'prompt':args.get('prompt','')}
         from video_sound import owned_request
         payload.update(owned_request(session_id))
+        # Short clips use the same structured speech contract as sequences.
+        # Audio intent still comes only from the actual human request below.
+        if args.get('dialogue_text'):
+            from video_dialogue import validate
+            language=args.get('dialogue_language','fr')
+            payload['dialogue_text']=validate(args['dialogue_text'],language)
+            payload['dialogue_language']=language
         mode=args.get('use_previous_image')
         if mode is not None and type(mode) is not bool:
             return json.dumps({'success':False,'error_code':'video_mode_required','error':'use_previous_image must be a boolean.'})
