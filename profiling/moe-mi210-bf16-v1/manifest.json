@@ -1,0 +1,21 @@
+{
+  "profile": "moe-mi210-bf16-v1",
+  "model": "Qwen3.6-35B-A3B",
+  "dtype": "bfloat16",
+  "tensor_parallel_size": 2,
+  "gpu": "Instinct MI210",
+  "experts": 256,
+  "top_k": 8,
+  "per_rank_intermediate_size": 256,
+  "config_file": "E=256,N=256,device_name=Instinct_MI210.json",
+  "config_sha256": "4d4370048f44c962532fd1a309fe488939b038c7688bc294eee5b6d2173ae546",
+  "validated_experiment": "moe-mi210-tuning-20261204",
+  "runtime_environment": {
+    "VLLM_TUNED_CONFIG_FOLDER": "/cache/moe-mi210-bf16-v1",
+    "VLLM_CACHE_ROOT": "/cache/vllm-moe-mi210-bf16-v1",
+    "TRITON_CACHE_DIR": "/cache/triton-moe-mi210-bf16-v1",
+    "TORCHINDUCTOR_CACHE_DIR": "/cache/inductor-moe-mi210-bf16-v1"
+  },
+  "persistent_compile_cache": true,
+  "production_activation_authorized": "2026-12-05"
+}
