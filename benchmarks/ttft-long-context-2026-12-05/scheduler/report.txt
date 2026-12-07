@@ -1,0 +1,45 @@
+TTFT KChat — partage entre demandes — 5 décembre 2026
+
+Seuil sélectionné pour la comparaison de qualité : 4096 tokens.
+Validation du réglage général : NON — aucun déploiement recommandé avec ces résultats.
+Aucun nouveau réglage déployé en production.
+
+Chaque seuil conserve le budget global de 8 192 tokens. Le seuil de partage est appliqué lorsque plusieurs demandes sont présentes. Le modèle, la précision BF16 et les profils GEMV/MoE restent identiques. Le seuil 0 désigne le réglage actuel sans plafond par demande.
+
+Performances :
+Seuil 0 : petite demande, premier token 20.599s et réponse complète de 128 tokens 23.256s ; premier token de la demande longue en arrière-plan 20.924s ; plus longue pause d'une réponse en cours 2.615s.
+  Demande seule, 65536 tokens : premier token 10.382s (médiane de 3 mesures).
+  Demande seule, 98304 tokens : premier token 20.818s (médiane de 3 mesures).
+Seuil 2048 : petite demande, premier token 1.290s et réponse complète de 128 tokens 25.695s ; premier token de la demande longue en arrière-plan 24.918s ; plus longue pause d'une réponse en cours 0.471s.
+  Demande seule, 65536 tokens : premier token 10.377s (médiane de 3 mesures).
+  Demande seule, 98304 tokens : premier token 20.683s (médiane de 3 mesures).
+Seuil 4096 : petite demande, premier token 1.506s et réponse complète de 128 tokens 23.310s ; premier token de la demande longue en arrière-plan 21.470s ; plus longue pause d'une réponse en cours 1.165s.
+  Demande seule, 65536 tokens : premier token 10.249s (médiane de 3 mesures).
+  Demande seule, 98304 tokens : premier token 20.548s (médiane de 3 mesures).
+
+Qualité en présence d’une autre demande :
+Réussites strictes : 14/20 avant et 16/20 après.
+Réussites sur le fond après retrait éventuel d'une clôture Markdown : 14/20 avant et 16/20 après.
+Cas auparavant réussis qui échouent ensuite : []
+Régressions sur le fond : []
+Nouvelles pertes du format JSON valide : [[96000, 'analysis', 321]]
+Nouvelles réponses sans texte visible : []
+La relecture manuelle relève du brouillon en anglais, plusieurs blocs JSON et des commentaires non demandés dans le calcul à96k, seed321. La référence était numériquement fausse mais respectait le format JSON français ; la nouvelle réponse ne le respecte plus. La hausse du score total ne suffit donc pas à valider la qualité.
+Historique de 16000 tokens : premier texte visible 40.94s avant / 42.95s après, sur 10 paires comparables. Premier token moteur 11.72s / 3.15s.
+Historique de 96000 tokens : premier texte visible 61.08s avant / 58.94s après, sur 10 paires comparables. Premier token moteur 30.46s / 21.04s.
+
+Coût pour la demande en arrière-plan dans les scénarios complexes :
+Autre historique de 16000 tokens, seed 123 : premier token de l’arrière-plan 21.21s avant / 22.54s après (+6.3 %, 5 paires).
+Autre historique de 16000 tokens, seed 321 : premier token de l’arrière-plan 20.78s avant / 21.37s après (+2.9 %, 5 paires).
+Autre historique de 96000 tokens, seed 123 : premier token de l’arrière-plan 21.23s avant / 37.79s après (+78.0 %, 5 paires).
+Autre historique de 96000 tokens, seed 321 : premier token de l’arrière-plan 20.71s avant / 21.85s après (+5.5 %, 5 paires).
+
+Temps du premier texte sur les réponses strictement correctes dans les deux réglages :
+16000 tokens, nouveau contexte : 41.00s avant / 44.96s après (3 paires).
+16000 tokens, préfixe en cache : 39.96s avant / 44.33s après (3 paires).
+96000 tokens, nouveau contexte : 70.41s avant / 69.24s après (4 paires).
+96000 tokens, préfixe en cache : 52.46s avant / 56.57s après (4 paires).
+
+Les délais de texte visible incluent le raisonnement. Un premier token moteur plus rapide ne garantit donc pas à lui seul un premier texte visible plus rapide. Pour la petite demande, les tokens peuvent commencer plus tôt puis être espacés pendant le préremplissage partagé : le temps de réponse complet est donc aussi indiqué. Des échecs de qualité peuvent déjà être présents dans la référence. Le petit échantillon de tests ne constitue pas une garantie générale.
+
+Le moteur de production et sa configuration sont inchangés. Tous les services médias sont relancés et leur état vérifié ; le préchauffage LTX est terminé.

@@ -1,0 +1,39 @@
+{
+  "thresholds": [
+    0,
+    2048,
+    4096
+  ],
+  "batch_tokens": 8192,
+  "performance_contexts": [
+    65536,
+    98304
+  ],
+  "performance_repetitions": 3,
+  "queued_short_repetitions": 3,
+  "ongoing_repetitions": 2,
+  "quality_contexts": [
+    16000,
+    96000
+  ],
+  "quality_seeds": [
+    123,
+    321
+  ],
+  "quality_cases": 5,
+  "quality_rows_per_variant": 20,
+  "quality_workload": "Each target follows a unique cold98304-token background prefill by100ms after HTTP response headers. Both requests complete before next test. Actual cached tokens and overlap checked.",
+  "sampling": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "presence_penalty": 0,
+    "thinking_token_budget": 2048,
+    "max_tokens": 32768
+  },
+  "acceptance": "At least20% lower queued-short TTFT or25% lower maximum ongoing gaps; no >5% lone long-context TTFT regression or >10% backgroundTTFT regression; no lost previously passing strict or semantic quality case, no lower aggregate quality. Manual review required. No deployment authorized.",
+  "harness_sha256": {
+    "bench.py": "dc47c76c5240d4154b64d6ce828aa119bfad6f3c12bbae1a06cb842b9b34c91f",
+    "cases.py": "129374699efa029d05630e1970ccb71b21083751e7e0e9889f9d8ed452b37709"
+  }
+}

@@ -1,0 +1,26 @@
+TTFT KChat — essais isolés MI210 — 5 décembre 2026
+
+Conclusion : aucun nouveau réglage déployé en production. Les deux tailles de blocs supérieures sont rejetées : aucun gain validé à 64k/96k et pauses nettement plus longues dans une autre réponse en cours. Le réglage anti-répétition a été testé séparément, sur le moteur original 8192, avec les mêmes budgets de raisonnement et de sortie.
+
+Premier token du moteur, historique nouveau / préfixe en cache (médianes de 3 répétitions, hors chauffe) :
+16384 tokens : 1.415s / 0.172s
+32768 tokens : 3.521s / 0.204s
+65536 tokens : 10.402s / 0.255s
+98304 tokens : 20.529s / 0.306s
+
+Ces mesures donnent le premier token du moteur. Pour une demande complexe, le premier texte visible arrive après le raisonnement. Le cache était déjà activé ; son bénéfice mesuré ne constitue donc pas une nouvelle optimisation livrée.
+
+Comparaison anti-répétition (30 cas par réglage) :
+Réussites strictes : 21/30 avant, 21/30 après.
+Réussites sur le fond après retrait éventuel d'une seule clôture Markdown : 23/30 avant, 22/30 après.
+Régressions strictes sur des cas précédemment réussis : [[16000, 'ledger', 321], [96000, 'lru', 321]]
+Régressions sur le fond : [[16000, 'analysis', 123], [96000, 'lru', 321]]
+Réponses visibles absentes après : [(96000, 'analysis', 321)]. Elles restent des échecs de qualité et sont exclues des médianes de temps visible.
+
+Historique de 16000 tokens, mêmes cas en cache : premier texte visible médian 24.66s avant / 23.08s après (5 paires).
+Historique de 48000 tokens, mêmes cas en cache : premier texte visible médian 22.45s avant / 23.26s après (5 paires).
+Historique de 96000 tokens, mêmes cas en cache : premier texte visible médian 23.09s avant / 28.41s après (4 paires).
+
+Limites : petit jeu synthétique de 5 tâches et de 2 seeds ; résultats du moteur via son API, hors interface, orchestration Hermes et outils. Des erreurs existaient déjà dans la référence. Aucun score ne constitue une garantie générale de qualité.
+
+Le moteur de conversation, sa configuration, ses profils GEMV/MoE et la révision Git sont inchangés. Tous les services médias sont relancés et leur état vérifié ; le préchauffage LTX est terminé.

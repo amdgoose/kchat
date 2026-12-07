@@ -1,0 +1,7 @@
+{
+  "rejected": [
+    16384,
+    32768
+  ],
+  "reason": "No >=3% TTFT improvement at64k/96k and more than1.5x worse maximum ongoing-stream gap. Quality generation on these unselected settings is unnecessary; sampler trial will use original8192 and all30 cases."
+}

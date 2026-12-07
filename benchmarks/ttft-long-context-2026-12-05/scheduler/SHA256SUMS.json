@@ -1,0 +1,20 @@
+{
+  "baseline-return.jsonl": "7ef9561b6e5f933feaed6145c48fe8c0c5c781f463c2db68b4d1e92c0f4e3aa6",
+  "bilan-ttft.txt": "438128cf271082ba368143c241e72768ddd55a570bb7f78d19bd566f0838623a",
+  "final-validation.json": "faebe9236f9906feab2225f21ccb28c048344855af699a0c0790bf8640c53930",
+  "manual-review.json": "29cd4af5291d2b03f0c29ae2ad147c43d19162775be51a1f19db0c31a5c73327",
+  "perf-0.jsonl": "3d490bddab5d7929527e9b4eb36c9f87e26c6b1918b0bc34e5a4016473b13e99",
+  "perf-2048.jsonl": "fcdfd5fd17aee7d7ca0760054614526a870ba23a200253953b4c71bd55b084f0",
+  "perf-4096.jsonl": "6f027d21648e3db59e9920bc07ea7743454fc1abe65770da9d7d9b8d4dcbc92d",
+  "performance-comparison.csv": "9b4d6f94016e46b48935d33264b7dec72dd6a4f0aec7cfd90698742c28d82ddc",
+  "preflight.json": "b27e169b5cf419d809d0047cdf9c4e4d9c644cf252547836a6adf72dfdccbea0",
+  "protocol/bench.py": "dc47c76c5240d4154b64d6ce828aa119bfad6f3c12bbae1a06cb842b9b34c91f",
+  "protocol/cases.py": "129374699efa029d05630e1970ccb71b21083751e7e0e9889f9d8ed452b37709",
+  "quality-0.jsonl": "09c560dc1a0f1f28321a32e9491f88cd88be34f6e5390dca2468557472c0411b",
+  "quality-4096.jsonl": "f9728e9bdae0aca4dadae0ae0d6c768e54e526c560abb948817712f408647ef8",
+  "quality-comparison.csv": "6eab9e3a136fcdf09d0fe2ca44da9bf9c3373fac02f1247a85641dcac8c83b82",
+  "report.json": "be65cd227a87000f8b88d748ec8009b40f5024bbefe49638632b8434230c019f",
+  "report.txt": "acc0d78b56e9549a6121938518a92dc67f9b3c68d113ac869d89779a6a508d70",
+  "reviewed-plan.json": "53571b582392212db3cd25d68d29f28013fb6fd36f58366e2cc26d4971a46b0d",
+  "summary.json": "b4c81279672b5d12803f2ea7b550dc5e4e7ba18fe9ad6fe5a294a243bef1e7de"
+}

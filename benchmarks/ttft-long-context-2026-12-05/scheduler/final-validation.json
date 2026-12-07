@@ -1,0 +1,35 @@
+{
+  "all_pass": true,
+  "validated_at_utc": "2026-12-05T17:00:19.324940+00:00",
+  "production_engine_unchanged": true,
+  "production_engine_started": "2026-12-05T10:11:13.184342718Z",
+  "production_config_unchanged": true,
+  "git_revision": "5ee832e9438d752743459081d25db94f0bbe921f",
+  "git_clean": true,
+  "gemv_profile_unchanged": true,
+  "moe_profile_unchanged": true,
+  "fusions_enabled": false,
+  "media_services_restored": true,
+  "ltx_prewarm_ready": true,
+  "regression_timer_active": true,
+  "lab_container_removed": true,
+  "lab_key_deleted": true,
+  "endpoints": {
+    "8009": 200,
+    "9120": 200,
+    "18001": 200,
+    "18002": 200,
+    "7862": 200,
+    "8011": 200,
+    "8765": 200,
+    "8018": 200,
+    "8767": 200,
+    "8013_authenticated": 200,
+    "8642_authenticated": 200
+  },
+  "native_gateway": {
+    "status": "ok",
+    "gateway_state": "running",
+    "active_agents": 1
+  }
+}

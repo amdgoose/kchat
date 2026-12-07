@@ -1,0 +1,386 @@
+{
+  "date": "2026-12-05",
+  "scope": "Independent Qwen3.6 BF16 TP2 engine on MI210 GPUs2/3; production engine GPUs0/1 unchanged.",
+  "selected_threshold": 4096,
+  "laboratory_validated": false,
+  "rejection_reasons": [
+    "Quality criteria failed on the matched20 cases.",
+    "At least one complex-workload group delays the background request by more than10%."
+  ],
+  "production_deployed": false,
+  "protocol": {
+    "thresholds": [
+      0,
+      2048,
+      4096
+    ],
+    "batch_tokens": 8192,
+    "performance_contexts": [
+      65536,
+      98304
+    ],
+    "performance_repetitions": 3,
+    "queued_short_repetitions": 3,
+    "ongoing_repetitions": 2,
+    "quality_contexts": [
+      16000,
+      96000
+    ],
+    "quality_seeds": [
+      123,
+      321
+    ],
+    "quality_cases": 5,
+    "quality_rows_per_variant": 20,
+    "quality_workload": "Each target follows a unique cold98304-token background prefill by100ms after HTTP response headers. Both requests complete before next test. Actual cached tokens and overlap checked.",
+    "sampling": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "top_k": 20,
+      "presence_penalty": 0,
+      "thinking_token_budget": 2048,
+      "max_tokens": 32768
+    },
+    "acceptance": "At least20% lower queued-short TTFT or25% lower maximum ongoing gaps; no >5% lone long-context TTFT regression or >10% backgroundTTFT regression; no lost previously passing strict or semantic quality case, no lower aggregate quality. Manual review required. No deployment authorized.",
+    "harness_sha256": {
+      "bench.py": "dc47c76c5240d4154b64d6ce828aa119bfad6f3c12bbae1a06cb842b9b34c91f",
+      "cases.py": "129374699efa029d05630e1970ccb71b21083751e7e0e9889f9d8ed452b37709"
+    }
+  },
+  "results": {
+    "performance": {
+      "perf-0": {
+        "complete": true,
+        "single": [
+          {
+            "context": 65536,
+            "n": 3,
+            "ttft_s": 10.381777472794056,
+            "decode_tps": 68.68451441014187,
+            "verified": true
+          },
+          {
+            "context": 98304,
+            "n": 3,
+            "ttft_s": 20.8178853392601,
+            "decode_tps": 60.611320266153605,
+            "verified": true
+          }
+        ],
+        "queued_short": {
+          "n": 3,
+          "ttft_s": 20.598855528980494,
+          "total_s": 23.256252478808165,
+          "mean_decode_tps_including_shared_prefill_stalls": 47.83629310102077,
+          "background_ttft_s": 20.9236857034266,
+          "verified": true
+        },
+        "ongoing": {
+          "n": 2,
+          "max_gap_s": 2.614970777183771,
+          "decode_total_s": 27.95512316841632,
+          "background_ttft_s": 21.24727755598724
+        }
+      },
+      "perf-2048": {
+        "complete": true,
+        "single": [
+          {
+            "context": 65536,
+            "n": 3,
+            "ttft_s": 10.37652343697846,
+            "decode_tps": 67.18475870720906,
+            "verified": true
+          },
+          {
+            "context": 98304,
+            "n": 3,
+            "ttft_s": 20.68276676349342,
+            "decode_tps": 59.63979199863103,
+            "verified": true
+          }
+        ],
+        "queued_short": {
+          "n": 3,
+          "ttft_s": 1.2900738548487425,
+          "total_s": 25.695074731484056,
+          "mean_decode_tps_including_shared_prefill_stalls": 5.203930208616694,
+          "background_ttft_s": 24.91751841828227,
+          "verified": true
+        },
+        "ongoing": {
+          "n": 2,
+          "max_gap_s": 0.4706340041011572,
+          "decode_total_s": 31.73689273558557,
+          "background_ttft_s": 25.905826562084258
+        },
+        "queued_short_ttft_gain_pct": 93.73715761521926,
+        "ongoing_gap_reduction_pct": 82.00232261838073,
+        "eligible_performance": false
+      },
+      "perf-4096": {
+        "complete": true,
+        "single": [
+          {
+            "context": 65536,
+            "n": 3,
+            "ttft_s": 10.248533234000206,
+            "decode_tps": 68.30870547032457,
+            "verified": true
+          },
+          {
+            "context": 98304,
+            "n": 3,
+            "ttft_s": 20.54834526218474,
+            "decode_tps": 59.75819479135438,
+            "verified": true
+          }
+        ],
+        "queued_short": {
+          "n": 3,
+          "ttft_s": 1.5062867980450392,
+          "total_s": 23.31025972776115,
+          "mean_decode_tps_including_shared_prefill_stalls": 5.831955969928708,
+          "background_ttft_s": 21.470116268843412,
+          "verified": true
+        },
+        "ongoing": {
+          "n": 2,
+          "max_gap_s": 1.1646035239100456,
+          "decode_total_s": 28.130249929614365,
+          "background_ttft_s": 21.54583211801946
+        },
+        "queued_short_ttft_gain_pct": 92.68752190661347,
+        "ongoing_gap_reduction_pct": 55.46399470038126,
+        "eligible_performance": true
+      },
+      "baseline-return": {
+        "complete": true,
+        "single": [
+          {
+            "context": 65536,
+            "n": 3,
+            "ttft_s": 10.286254659295082,
+            "decode_tps": 68.20218899133384,
+            "verified": true
+          },
+          {
+            "context": 98304,
+            "n": 3,
+            "ttft_s": 20.698972219601274,
+            "decode_tps": 59.55737503108474,
+            "verified": true
+          }
+        ],
+        "queued_short": {
+          "n": 3,
+          "ttft_s": 20.399759301915765,
+          "total_s": 23.010616306215525,
+          "mean_decode_tps_including_shared_prefill_stalls": 48.72869125064733,
+          "background_ttft_s": 20.69844190403819,
+          "verified": true
+        },
+        "ongoing": {
+          "n": 2,
+          "max_gap_s": 3.883661212399602,
+          "decode_total_s": 28.815487693063915,
+          "background_ttft_s": 22.14565814845264
+        }
+      }
+    },
+    "quality": {
+      "4096": {
+        "complete": true,
+        "before_n": 20,
+        "after_n": 20,
+        "before_strict_pass": 14,
+        "after_strict_pass": 16,
+        "before_semantic_pass": 14,
+        "after_semantic_pass": 16,
+        "strict_regressions": [],
+        "semantic_regressions": [],
+        "missing_visible_before": [],
+        "missing_visible_after": [],
+        "contexts": [
+          {
+            "context": 16000,
+            "pairs": 10,
+            "before_visible_median_s": 40.939077105373144,
+            "after_visible_median_s": 42.953967968933284,
+            "before_engine_median_s": 11.723491014912724,
+            "after_engine_median_s": 3.153197948820889,
+            "successful_pairs": 6,
+            "before_successful_visible_median_s": 40.47892751172185,
+            "after_successful_visible_median_s": 44.64304795488715,
+            "before_background_ttft_median_s": 21.01303360518068,
+            "after_background_ttft_median_s": 22.038692567497492
+          },
+          {
+            "context": 96000,
+            "pairs": 10,
+            "before_visible_median_s": 61.078990150243044,
+            "after_visible_median_s": 58.94391149189323,
+            "before_engine_median_s": 30.457771158777177,
+            "after_engine_median_s": 21.039742656983435,
+            "successful_pairs": 8,
+            "before_successful_visible_median_s": 61.078990150243044,
+            "after_successful_visible_median_s": 58.94391149189323,
+            "before_background_ttft_median_s": 21.084033373743296,
+            "after_background_ttft_median_s": 29.98208905942738
+          }
+        ],
+        "errors_before": [],
+        "errors_after": [],
+        "visibility_regressions": [],
+        "identical_visible_answers": 4,
+        "format_regressions": [
+          [
+            96000,
+            "analysis",
+            321
+          ]
+        ],
+        "manual_regressions": [
+          {
+            "context": 96000,
+            "case": "analysis",
+            "seed": 321,
+            "dimension": "format_and_language",
+            "before": "One valid French JSON object, numerically wrong.",
+            "after": "Visible English drafting/self-instructions between repeated JSON/code fences; no longer JSON-only French.",
+            "before_answer_sha256": "8c62bed42a66b45a0cd1d9dd060c86b5785949beb0c9e55bf6583a74a116103c",
+            "after_answer_sha256": "0b0133dfaf84d6a9cdfb8e84a6dc89c66b15dd3f959020257e5abd821e736530"
+          }
+        ],
+        "eligible_quality": false,
+        "background_workloads": [
+          {
+            "foreground_context": 16000,
+            "foreground_seed": 123,
+            "pairs": 5,
+            "before_background_ttft_s": 21.206207348033786,
+            "after_background_ttft_s": 22.54133251681924,
+            "background_change_pct": 6.295916789237865
+          },
+          {
+            "foreground_context": 16000,
+            "foreground_seed": 321,
+            "pairs": 5,
+            "before_background_ttft_s": 20.777846148237586,
+            "after_background_ttft_s": 21.370997892692685,
+            "background_change_pct": 2.8547316224372565
+          },
+          {
+            "foreground_context": 96000,
+            "foreground_seed": 123,
+            "pairs": 5,
+            "before_background_ttft_s": 21.225597742944956,
+            "after_background_ttft_s": 37.787790002301335,
+            "background_change_pct": 78.0293326008281
+          },
+          {
+            "foreground_context": 96000,
+            "foreground_seed": 321,
+            "pairs": 5,
+            "before_background_ttft_s": 20.714561020955443,
+            "after_background_ttft_s": 21.850309416651726,
+            "background_change_pct": 5.482850418830143
+          }
+        ],
+        "foreground_cache_workloads": [
+          {
+            "context": 16000,
+            "cache_mode": "cold",
+            "pairs": 5,
+            "successful_pairs": 3,
+            "before_engine_median_s": 21.500579494982958,
+            "after_engine_median_s": 4.845280282199383,
+            "before_visible_median_s": 40.88018239662051,
+            "after_visible_median_s": 44.959371007978916,
+            "before_successful_visible_median_s": 40.997971814125776,
+            "after_successful_visible_median_s": 44.959371007978916
+          },
+          {
+            "context": 16000,
+            "cache_mode": "warm",
+            "pairs": 5,
+            "successful_pairs": 3,
+            "before_engine_median_s": 1.9301554020494223,
+            "after_engine_median_s": 1.4609118830412626,
+            "before_visible_median_s": 41.89360867254436,
+            "after_visible_median_s": 41.00226239115,
+            "before_successful_visible_median_s": 39.95988320931792,
+            "after_successful_visible_median_s": 44.32672490179539
+          },
+          {
+            "context": 96000,
+            "cache_mode": "cold",
+            "pairs": 5,
+            "successful_pairs": 4,
+            "before_engine_median_s": 40.36492865718901,
+            "after_engine_median_s": 40.280539739876986,
+            "before_visible_median_s": 72.98504020832479,
+            "after_visible_median_s": 70.72252308391035,
+            "before_successful_visible_median_s": 70.41155889257789,
+            "after_successful_visible_median_s": 69.23967647738755
+          },
+          {
+            "context": 96000,
+            "cache_mode": "warm",
+            "pairs": 5,
+            "successful_pairs": 4,
+            "before_engine_median_s": 20.468772288411856,
+            "after_engine_median_s": 1.8073578234761953,
+            "before_visible_median_s": 50.380440248176455,
+            "after_visible_median_s": 57.032252836972475,
+            "before_successful_visible_median_s": 52.46484128665179,
+            "after_successful_visible_median_s": 56.56948468089104
+          }
+        ],
+        "eligible_background_latency": false
+      }
+    }
+  },
+  "validation": {
+    "all_pass": true,
+    "validated_at_utc": "2026-12-05T17:00:19.324940+00:00",
+    "production_engine_unchanged": true,
+    "production_engine_started": "2026-12-05T10:11:13.184342718Z",
+    "production_config_unchanged": true,
+    "git_revision": "5ee832e9438d752743459081d25db94f0bbe921f",
+    "git_clean": true,
+    "gemv_profile_unchanged": true,
+    "moe_profile_unchanged": true,
+    "fusions_enabled": false,
+    "media_services_restored": true,
+    "ltx_prewarm_ready": true,
+    "regression_timer_active": true,
+    "lab_container_removed": true,
+    "lab_key_deleted": true,
+    "endpoints": {
+      "8009": 200,
+      "9120": 200,
+      "18001": 200,
+      "18002": 200,
+      "7862": 200,
+      "8011": 200,
+      "8765": 200,
+      "8018": 200,
+      "8767": 200,
+      "8013_authenticated": 200,
+      "8642_authenticated": 200
+    },
+    "native_gateway": {
+      "status": "ok",
+      "gateway_state": "running",
+      "active_agents": 1
+    }
+  },
+  "limitations": [
+    "Synthetic5 tasks at16k/96k with2 seeds under a unique cold96k-token background prefill. This sample cannot guarantee all future outputs.",
+    "First model token and first visible text after reasoning are separate measurements.",
+    "Timing medians exclude missing visible answers; those remain failures and visibility regressions are explicitly blocked.",
+    "The tests exercise the model API, not the complete KChat browser, Hermes tool or media pipeline.",
+    "No weights, precision, output cap, reasoning budget or production source changed."
+  ]
+}

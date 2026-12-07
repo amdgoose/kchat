@@ -1,0 +1,82 @@
+{
+  "batch": 8192,
+  "before_strict_pass": 21,
+  "after_strict_pass": 21,
+  "before_semantic_pass": 23,
+  "after_semantic_pass": 22,
+  "strict_regressions_same_engine": [
+    [
+      16000,
+      "ledger",
+      321
+    ],
+    [
+      96000,
+      "lru",
+      321
+    ]
+  ],
+  "semantic_regressions_same_engine": [
+    [
+      16000,
+      "analysis",
+      123
+    ],
+    [
+      96000,
+      "lru",
+      321
+    ]
+  ],
+  "strict_regressions_vs_original": [
+    [
+      16000,
+      "ledger",
+      321
+    ],
+    [
+      96000,
+      "lru",
+      321
+    ]
+  ],
+  "semantic_regressions_vs_original": [
+    [
+      16000,
+      "analysis",
+      123
+    ],
+    [
+      96000,
+      "lru",
+      321
+    ]
+  ],
+  "errors": [],
+  "warm_comparison": [
+    {
+      "context": 16000,
+      "pairs": 5,
+      "before_median_s": 24.664917178452015,
+      "after_median_s": 23.080177791416645,
+      "before_reasoning_median_tokens": 2047,
+      "after_reasoning_median_tokens": 1921
+    },
+    {
+      "context": 48000,
+      "pairs": 5,
+      "before_median_s": 22.448613107204437,
+      "after_median_s": 23.255644699558616,
+      "before_reasoning_median_tokens": 1578,
+      "after_reasoning_median_tokens": 1643
+    },
+    {
+      "context": 96000,
+      "pairs": 4,
+      "before_median_s": 23.09442592319101,
+      "after_median_s": 28.414345944300294,
+      "before_reasoning_median_tokens": 1300.5,
+      "after_reasoning_median_tokens": 1597.5
+    }
+  ]
+}

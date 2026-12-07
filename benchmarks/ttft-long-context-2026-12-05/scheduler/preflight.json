@@ -1,0 +1,57 @@
+{
+  "all_pass": true,
+  "history_counts": [
+    {
+      "context": 16000,
+      "case": "ledger",
+      "actual": 15968
+    },
+    {
+      "context": 16000,
+      "case": "merge",
+      "actual": 15968
+    },
+    {
+      "context": 16000,
+      "case": "mandelbrot",
+      "actual": 15968
+    },
+    {
+      "context": 16000,
+      "case": "lru",
+      "actual": 15968
+    },
+    {
+      "context": 16000,
+      "case": "analysis",
+      "actual": 15968
+    },
+    {
+      "context": 96000,
+      "case": "ledger",
+      "actual": 95968
+    },
+    {
+      "context": 96000,
+      "case": "merge",
+      "actual": 95968
+    },
+    {
+      "context": 96000,
+      "case": "mandelbrot",
+      "actual": 95968
+    },
+    {
+      "context": 96000,
+      "case": "lru",
+      "actual": 95969
+    },
+    {
+      "context": 96000,
+      "case": "analysis",
+      "actual": 95969
+    }
+  ],
+  "prior_independent_code_validator_preflight_passed": true,
+  "production_changes": false
+}

@@ -1,0 +1,88 @@
+Bilan TTFT KChat — essais MI210 du 5 décembre 2026
+
+Aucun nouveau réglage déployé. Aucun des réglages testés ne valide une amélioration générale du premier texte visible pour les longues conversations et les demandes complexes, avec les critères de qualité et de latence retenus.
+
+Les blocs de préremplissage plus grands (16 384 / 32 768) sont écartés : pas de gain sur les grands contextes et davantage de pauses. L’anti-répétition à1,5 est écartée pour des régressions observées sur le code et les calculs.
+
+Le partage à4 096 tokens apporte un gain réel de démarrage pour une petite demande pendant un grand préremplissage : premier token moteur20,60→1,51s. Son temps de réponse complet reste pratiquement inchangé,23,26→23,31s. Le premier texte des demandes complexes ne bénéficie pas d’un gain régulier. Deux grands historiques neufs retardent fortement la demande en arrière-plan,21,23→37,79s. Le score fonctionnel passe de14/20 à16/20, mais une nouvelle perte de format et du brouillon en anglais empêchent de valider la qualité globalement.
+
+Le moteur de conversation, ses poids et ses réglages GEMV/MoE restent inchangés. Tous les services médias sont relancés et vérifiés ; LTX est préchauffé. Les conteneurs et clés de laboratoire sont supprimés. Validation finale :2026-12-05T17:00:19 UTC.
+
+Les résultats portent sur des cas synthétiques et l’API du modèle, avec des prompts et seeds identiques entre les réglages. Le premier token du moteur et le premier texte visible après raisonnement sont mesurés séparément. Les données détaillées et les scripts figés permettent d’examiner les limites de ces comparaisons.
+
+Détail de la première série
+TTFT KChat — essais isolés MI210 — 5 décembre 2026
+
+Conclusion : aucun nouveau réglage déployé en production. Les deux tailles de blocs supérieures sont rejetées : aucun gain validé à 64k/96k et pauses nettement plus longues dans une autre réponse en cours. Le réglage anti-répétition a été testé séparément, sur le moteur original 8192, avec les mêmes budgets de raisonnement et de sortie.
+
+Premier token du moteur, historique nouveau / préfixe en cache (médianes de 3 répétitions, hors chauffe) :
+16384 tokens : 1.415s / 0.172s
+32768 tokens : 3.521s / 0.204s
+65536 tokens : 10.402s / 0.255s
+98304 tokens : 20.529s / 0.306s
+
+Ces mesures donnent le premier token du moteur. Pour une demande complexe, le premier texte visible arrive après le raisonnement. Le cache était déjà activé ; son bénéfice mesuré ne constitue donc pas une nouvelle optimisation livrée.
+
+Comparaison anti-répétition (30 cas par réglage) :
+Réussites strictes : 21/30 avant, 21/30 après.
+Réussites sur le fond après retrait éventuel d'une seule clôture Markdown : 23/30 avant, 22/30 après.
+Régressions strictes sur des cas précédemment réussis : [[16000, 'ledger', 321], [96000, 'lru', 321]]
+Régressions sur le fond : [[16000, 'analysis', 123], [96000, 'lru', 321]]
+Réponses visibles absentes après : [(96000, 'analysis', 321)]. Elles restent des échecs de qualité et sont exclues des médianes de temps visible.
+
+Historique de 16000 tokens, mêmes cas en cache : premier texte visible médian 24.66s avant / 23.08s après (5 paires).
+Historique de 48000 tokens, mêmes cas en cache : premier texte visible médian 22.45s avant / 23.26s après (5 paires).
+Historique de 96000 tokens, mêmes cas en cache : premier texte visible médian 23.09s avant / 28.41s après (4 paires).
+
+Limites : petit jeu synthétique de 5 tâches et de 2 seeds ; résultats du moteur via son API, hors interface, orchestration Hermes et outils. Des erreurs existaient déjà dans la référence. Aucun score ne constitue une garantie générale de qualité.
+
+Le moteur de conversation, sa configuration, ses profils GEMV/MoE et la révision Git sont inchangés. Tous les services médias sont relancés et leur état vérifié ; le préchauffage LTX est terminé.
+
+
+Détail du partage entre demandes
+
+TTFT KChat — partage entre demandes — 5 décembre 2026
+
+Seuil sélectionné pour la comparaison de qualité : 4096 tokens.
+Validation du réglage général : NON — aucun déploiement recommandé avec ces résultats.
+Aucun nouveau réglage déployé en production.
+
+Chaque seuil conserve le budget global de 8 192 tokens. Le seuil de partage est appliqué lorsque plusieurs demandes sont présentes. Le modèle, la précision BF16 et les profils GEMV/MoE restent identiques. Le seuil 0 désigne le réglage actuel sans plafond par demande.
+
+Performances :
+Seuil 0 : petite demande, premier token 20.599s et réponse complète de 128 tokens 23.256s ; premier token de la demande longue en arrière-plan 20.924s ; plus longue pause d'une réponse en cours 2.615s.
+  Demande seule, 65536 tokens : premier token 10.382s (médiane de 3 mesures).
+  Demande seule, 98304 tokens : premier token 20.818s (médiane de 3 mesures).
+Seuil 2048 : petite demande, premier token 1.290s et réponse complète de 128 tokens 25.695s ; premier token de la demande longue en arrière-plan 24.918s ; plus longue pause d'une réponse en cours 0.471s.
+  Demande seule, 65536 tokens : premier token 10.377s (médiane de 3 mesures).
+  Demande seule, 98304 tokens : premier token 20.683s (médiane de 3 mesures).
+Seuil 4096 : petite demande, premier token 1.506s et réponse complète de 128 tokens 23.310s ; premier token de la demande longue en arrière-plan 21.470s ; plus longue pause d'une réponse en cours 1.165s.
+  Demande seule, 65536 tokens : premier token 10.249s (médiane de 3 mesures).
+  Demande seule, 98304 tokens : premier token 20.548s (médiane de 3 mesures).
+
+Qualité en présence d’une autre demande :
+Réussites strictes : 14/20 avant et 16/20 après.
+Réussites sur le fond après retrait éventuel d'une clôture Markdown : 14/20 avant et 16/20 après.
+Cas auparavant réussis qui échouent ensuite : []
+Régressions sur le fond : []
+Nouvelles pertes du format JSON valide : [[96000, 'analysis', 321]]
+Nouvelles réponses sans texte visible : []
+La relecture manuelle relève du brouillon en anglais, plusieurs blocs JSON et des commentaires non demandés dans le calcul à96k, seed321. La référence était numériquement fausse mais respectait le format JSON français ; la nouvelle réponse ne le respecte plus. La hausse du score total ne suffit donc pas à valider la qualité.
+Historique de 16000 tokens : premier texte visible 40.94s avant / 42.95s après, sur 10 paires comparables. Premier token moteur 11.72s / 3.15s.
+Historique de 96000 tokens : premier texte visible 61.08s avant / 58.94s après, sur 10 paires comparables. Premier token moteur 30.46s / 21.04s.
+
+Coût pour la demande en arrière-plan dans les scénarios complexes :
+Autre historique de 16000 tokens, seed 123 : premier token de l’arrière-plan 21.21s avant / 22.54s après (+6.3 %, 5 paires).
+Autre historique de 16000 tokens, seed 321 : premier token de l’arrière-plan 20.78s avant / 21.37s après (+2.9 %, 5 paires).
+Autre historique de 96000 tokens, seed 123 : premier token de l’arrière-plan 21.23s avant / 37.79s après (+78.0 %, 5 paires).
+Autre historique de 96000 tokens, seed 321 : premier token de l’arrière-plan 20.71s avant / 21.85s après (+5.5 %, 5 paires).
+
+Temps du premier texte sur les réponses strictement correctes dans les deux réglages :
+16000 tokens, nouveau contexte : 41.00s avant / 44.96s après (3 paires).
+16000 tokens, préfixe en cache : 39.96s avant / 44.33s après (3 paires).
+96000 tokens, nouveau contexte : 70.41s avant / 69.24s après (4 paires).
+96000 tokens, préfixe en cache : 52.46s avant / 56.57s après (4 paires).
+
+Les délais de texte visible incluent le raisonnement. Un premier token moteur plus rapide ne garantit donc pas à lui seul un premier texte visible plus rapide. Pour la petite demande, les tokens peuvent commencer plus tôt puis être espacés pendant le préremplissage partagé : le temps de réponse complet est donc aussi indiqué. Des échecs de qualité peuvent déjà être présents dans la référence. Le petit échantillon de tests ne constitue pas une garantie générale.
+
+Le moteur de production et sa configuration sont inchangés. Tous les services médias sont relancés et leur état vérifié ; le préchauffage LTX est terminé.

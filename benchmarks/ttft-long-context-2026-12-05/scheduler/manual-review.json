@@ -1,0 +1,18 @@
+{
+  "reviewed_at_utc": "2026-12-05T16:46:55.303996+00:00",
+  "regressions": [
+    {
+      "context": 96000,
+      "case": "analysis",
+      "seed": 321,
+      "dimension": "format_and_language",
+      "before": "One valid French JSON object, numerically wrong.",
+      "after": "Visible English drafting/self-instructions between repeated JSON/code fences; no longer JSON-only French.",
+      "before_answer_sha256": "8c62bed42a66b45a0cd1d9dd060c86b5785949beb0c9e55bf6583a74a116103c",
+      "after_answer_sha256": "0b0133dfaf84d6a9cdfb8e84a6dc89c66b15dd3f959020257e5abd821e736530"
+    }
+  ],
+  "lru_review": "All four candidate LRU implementations inspected: OrderedDict, constant-time get/put, existing-key value update present, functional checks passed.",
+  "numerical_analysis": "All four candidate analysis cases retain the6.00-vs7.33 numerical error seen in the baseline; no claim that aggregate pass rate proves general quality.",
+  "interpretation": "Observed on fixed synthetic cases and seeds; not evidence that every request with this scheduler setting leaks drafting text."
+}
