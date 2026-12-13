@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({atob});
-vm.runInContext(fs.readFileSync(__dirname+'/static/vendor/markdown-it.min.js','utf8'),ctx);
-vm.runInContext(fs.readFileSync(__dirname+'/static/app.js','utf8').split('async function api')[0],ctx);
+vm.runInContext(fs.readFileSync(__dirname+'/../static/vendor/markdown-it.min.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync(__dirname+'/../static/app.js','utf8').split('async function api')[0],ctx);
 const render=value=>ctx.markdown(value);
 const sample=`Voici le comparatif.
 

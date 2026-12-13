@@ -70,18 +70,20 @@ To transfer users and their documents, follow [MIGRATION.md](docs/MIGRATION.md).
 | `deploy/` | Configuration, preparation, and activation on a new server |
 | `patches/`, `snapshot.json` | Hermes compatibility patch and deployed source/runtime revision |
 | `legacy/` | Original server installers, retained for reference; do not run these for a new installation |
-| `test_*.py`, `test_*.cjs` | Backend and frontend regression tests |
+| `tests/` | Backend (`test_*.py`) and frontend (`test_*.cjs`) regression tests |
+| `qa/simulator-baselines/` | Earlier simulator modules used only as test baselines |
 
 ## Testing
 
 From a Linux environment with Hermes and the required dependencies installed:
 
 ```bash
-PYTHONPATH=/path/to/hermes-agent python -m unittest discover -p 'test_*.py'
+PYTHONPATH=.:tests:/path/to/hermes-agent python -m unittest discover -s tests -t tests -p 'test_*.py'
 python -m unittest discover -s deploy -p 'test_*.py'
-node test_frontend.cjs
-node test_markdown.cjs
-node --test test_simulator.cjs
+node tests/test_frontend.cjs
+node tests/test_markdown.cjs
+node --test tests/test_simulator*.cjs
+ruff check .
 ```
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request: a blocking-errors Ruff lint, the deployment tests, the backend test modules that do not import Hermes, and the Node frontend, Markdown and simulator tests. The Hermes-dependent modules still have to be run on a server with Hermes installed.

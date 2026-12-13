@@ -32,6 +32,8 @@ jobs:
       - name: Tests backend indépendants de Hermes
         # Les autres modules test_*.py importent Hermes (hermes_yaml, etc.)
         # et ne tournent que sur un serveur où Hermes est installé.
+        env:
+          PYTHONPATH: .:tests
         run: |
           python -m unittest -v \
             test_chat_stream \
@@ -66,7 +68,7 @@ jobs:
           node-version: "22"
       - name: Tests frontend et Markdown
         run: |
-          node test_frontend.cjs
-          node test_markdown.cjs
+          node tests/test_frontend.cjs
+          node tests/test_markdown.cjs
       - name: Tests du simulateur
-        run: node --test test_simulator.cjs test_simulator_measurements.cjs test_simulator_prediction.cjs test_simulator_transitions.cjs
+        run: node --test tests/test_simulator.cjs tests/test_simulator_measurements.cjs tests/test_simulator_prediction.cjs tests/test_simulator_transitions.cjs

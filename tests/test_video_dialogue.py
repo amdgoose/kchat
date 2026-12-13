@@ -3,7 +3,7 @@ import json,sys,unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-ROOT=Path(__file__).parent;sys.path[:0]=[str(ROOT),str(ROOT/'integrations'),str(ROOT.parent/'site-chat')]
+ROOT=Path(__file__).resolve().parent.parent;sys.path[:0]=[str(ROOT),str(ROOT/'integrations'),str(ROOT.parent/'site-chat')]
 import video_client,image_backend,video_sound
 
 class StructuredShortSpeech(unittest.TestCase):

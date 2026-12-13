@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const E=require('./static/simulator-engine-v6.js');
+const E=require('../static/simulator-engine-v6.js');
 const config={...E.DEFAULTS,...E.MODELS.hf_qwen_qwen3_6_35b_a3b,...E.GPUS.mi210,...E.LINKS.xgmi_mi210,model:'hf_qwen_qwen3_6_35b_a3b',gpu:'mi210',gpus:2,link:'xgmi_mi210',context:4096,output:256};
 test('user measurements never calibrate the prediction, timings, physical budget or curve inputs',()=>{
   const baseline=E.estimate({...config,observed:0});

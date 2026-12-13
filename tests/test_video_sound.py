@@ -2,7 +2,7 @@ import importlib.util,json,os,sys,tempfile,unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-ROOT=Path(__file__).parent;sys.path.insert(0,str(ROOT/'stage' if (ROOT/'stage').is_dir() else ROOT));sys.path.append(str(ROOT/'integrations' if (ROOT/'integrations').is_dir() else ROOT.parent/'site-chat'))
+ROOT=Path(__file__).resolve().parent.parent;sys.path.insert(0,str(ROOT/'stage' if (ROOT/'stage').is_dir() else ROOT));sys.path.append(str(ROOT/'integrations' if (ROOT/'integrations').is_dir() else ROOT.parent/'site-chat'))
 import video_sound as sound
 
 class SoundIntent(unittest.TestCase):

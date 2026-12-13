@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const E=require('./static/simulator-engine-v6.js'),C=require('./static/simulator-config-v9.js');
+const E=require('../static/simulator-engine-v6.js'),C=require('../static/simulator-config-v9.js');
 const base=(extra={})=>E.normalize({...E.DEFAULTS,...E.MODELS.llama8bf16,...E.GPUS.mi210,...E.LINKS.xgmi_mi210,model:'llama8bf16',gpu:'mi210',gpus:2,link:'xgmi_mi210',observed:80,...extra},true);
 test('MI210 to MI355X reproduces and fixes the screenshot without disabling compatibility checks',()=>{
   const old=base({gpu:'mi355x',...E.GPUS.mi355x});assert.equal(E.estimate(old).link.valid,false);

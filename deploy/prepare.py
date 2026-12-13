@@ -92,7 +92,7 @@ def prepare(c,dest):
     dest.mkdir(parents=True,exist_ok=True);app=dest/'app';app.mkdir()
     for p in sorted(SOURCE.rglob('*')):
         rel=p.relative_to(SOURCE)
-        if not p.is_file() or p.is_symlink() or any(x in {'.git','__pycache__','deploy','docs','legacy','build','runtime','.venv','node_modules','qa','.pytest_cache'} for x in rel.parts):continue
+        if not p.is_file() or p.is_symlink() or any(x in {'.git','__pycache__','deploy','docs','legacy','build','runtime','.venv','node_modules','qa','tests','.pytest_cache'} for x in rel.parts):continue
         if p.suffix in ('.db','.sqlite3','.key','.pem','.pyc') or p.name.startswith('.env') or p.name=='deployment.toml':continue
         if p.name.startswith('test_') or p.suffix=='.cjs':continue
         out=app/rel;out.parent.mkdir(parents=True,exist_ok=True)

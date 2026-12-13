@@ -3,12 +3,12 @@ from unittest.mock import patch,MagicMock
 import test_features
 import importlib.util
 from pathlib import Path
-spec=importlib.util.spec_from_file_location('browser_repair_tools',Path(__file__).parent/'sandbox_tools.py')
+spec=importlib.util.spec_from_file_location('browser_repair_tools',Path(__file__).resolve().parent.parent/'sandbox_tools.py')
 tools=importlib.util.module_from_spec(spec);spec.loader.exec_module(tools)
 
 class BrowserAttachmentTests(unittest.TestCase):
     def test_workspace_transport_does_not_claim_attached_image_missing(self):
-        spec=importlib.util.spec_from_file_location('repair_public_text',Path(__file__).parent/'public_text.py')
+        spec=importlib.util.spec_from_file_location('repair_public_text',Path(__file__).resolve().parent.parent/'public_text.py')
         public=importlib.util.module_from_spec(spec);spec.loader.exec_module(public)
         self.assertEqual(public.public_final_text('[Fichier média indisponible: /workspace/images/gpu.jpg]\nSource AMD'), 'Source AMD')
         value='Voici le fichier.\nMEDIA:/workspace/images/gpu.jpg\nSource AMD'

@@ -30,8 +30,8 @@ const context=vm.createContext({
   },
   console,URLSearchParams,TextDecoder,setTimeout,clearTimeout,setInterval:(callback,delay)=>{intervals.push({callback,delay});return intervals.length},clearInterval(){},navigator:{},history:{},location:{hash:''}
 });
-const source=fs.readFileSync(__dirname+'/static/app.js','utf8').split('const hash=new URLSearchParams')[0];
-vm.runInContext(fs.readFileSync(__dirname+'/static/vendor/markdown-it.min.js','utf8'),context);
+const source=fs.readFileSync(__dirname+'/../static/app.js','utf8').split('const hash=new URLSearchParams')[0];
+vm.runInContext(fs.readFileSync(__dirname+'/../static/vendor/markdown-it.min.js','utf8'),context);
 vm.runInContext(source,context);
 async function run(){
   vm.runInContext("stats({context_used:32768,context_limit:131072,total_tokens:999999})",context);

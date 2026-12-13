@@ -314,7 +314,7 @@ class APITests(unittest.TestCase):
         native_windows_api.register(host)
         # Execute the actual existing middleware in isolation: the staging copy
         # lacks unrelated Hermes modules needed to import all of app.py.
-        tree = ast.parse(Path(__file__).with_name('app.py').read_text(encoding='utf-8'))
+        tree = ast.parse((Path(__file__).resolve().parent.parent/'app.py').read_text(encoding='utf-8'))
         security = next(node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name == 'security')
         scope = {'app': host.app, 'ORIGIN': 'https://testserver', 'MAX_FILE': 20 * 1024 * 1024,
                  'features': types.SimpleNamespace(LIBRARY_FILE_LIMIT=30 * 1024 * 1024), 'JSONResponse': JSONResponse}
@@ -399,7 +399,7 @@ class APITests(unittest.TestCase):
                  'cancel_children': lambda sid: self.fail('Persistent work must not be cancelled at end of chat'),
                  'model_config': lambda: self.fail('Native slash commands must bypass the LLM'),
                  'log': logging.getLogger('native-tests')}
-        tree = ast.parse(Path(__file__).with_name('app.py').read_text(encoding='utf-8'))
+        tree = ast.parse((Path(__file__).resolve().parent.parent/'app.py').read_text(encoding='utf-8'))
         selected = [node for node in tree.body if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
                     and node.name in ('Chat', 'save_message', 'chat')]
         exec(compile(ast.Module(body=selected, type_ignores=[]), 'app.py', 'exec'), scope)

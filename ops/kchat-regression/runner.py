@@ -41,10 +41,11 @@ def execute(cfg,mode='full',retry=False):
             require(retry and not old.get('external_attempted'),'This version was already attempted; inspect its report before any repeat external send')
         app,language=runtime(cfg)
         healthy_idle(cfg,app)
+        # The application's own test helpers (test_features, ...) live in <app>/tests.
         # Exercise the actual chat route in a fresh, isolated test process.
         # A PDF mentioning its portrait/video must not re-enable long thinking.
         contract=subprocess.run([cfg['python'],'-m','unittest','discover','-s',str(Path(__file__).parent/'tests'),'-p','test_*_profile.py','-v'],
-            cwd=str(Path(__file__).parent),env={**os.environ,'PYTHONPATH':os.pathsep.join(map(str,[cfg['app'],cfg['core']]))},capture_output=True,text=True,timeout=45)
+            cwd=str(Path(__file__).parent),env={**os.environ,'PYTHONPATH':os.pathsep.join(map(str,[cfg['app'],cfg['app']/'tests',cfg['core']]))},capture_output=True,text=True,timeout=45)
         atomic(cfg['state']/'document-routing-check.json',{'version':key,'status':'PASS' if contract.returncode==0 else 'FAIL','checked_at':time.time(),'output':contract.stdout+contract.stderr})
         require(contract.returncode==0,'Document routing regression failed; see document-routing-check.json. No generation or external send was started.')
         voice_script=Path(__file__).parent.parent/'speech/check_runtime.py'

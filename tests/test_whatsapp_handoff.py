@@ -134,7 +134,7 @@ class HandoffTests(unittest.TestCase):
         class Base:
             handle_message=AsyncMock()
         old=Base.handle_message;cleanups=[]
-        spec=importlib.util.spec_from_file_location('handoff_plugin_test',Path(__file__).parent/'plugins/kchat_whatsapp_handoff/__init__.py')
+        spec=importlib.util.spec_from_file_location('handoff_plugin_test',Path(__file__).resolve().parent.parent/'plugins/kchat_whatsapp_handoff/__init__.py')
         plugin=importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules,{'gateway.platforms.base':types.SimpleNamespace(BasePlatformAdapter=Base)}):
             spec.loader.exec_module(plugin)

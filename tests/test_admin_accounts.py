@@ -160,7 +160,7 @@ class AdminTests(unittest.TestCase):
 
 class DashboardAuthTests(unittest.TestCase):
     def test_only_interactive_arnaud_and_same_origin_can_mutate(self):
-        path=Path(__file__).parent/'hermes_admin/dashboard/plugin_api.py'
+        path=Path(__file__).resolve().parent.parent/'hermes_admin/dashboard/plugin_api.py'
         spec=importlib.util.spec_from_file_location('qa_admin_plugin',path);mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
         app=FastAPI();current={'session':None}
         @app.middleware('http')

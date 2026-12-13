@@ -211,7 +211,7 @@ class GenericTests(unittest.TestCase):
         return self.store.claim(self.worker, {'platform':'windows','profiles':list(profiles)})
 
     def test_named_native_executable_is_preserved_and_ambiguous_outputs_rejected(self):
-        with patch.object(sys,'path',[str(Path(__file__).parent/'windows_worker'),*sys.path]):
+        with patch.object(sys,'path',[str(Path(__file__).resolve().parent.parent/'windows_worker'),*sys.path]):
             from generic_builder import GenericBuilder
         out=Path(self.temp.name)/'publish';out.mkdir()
         runner=types.SimpleNamespace(run=lambda command,**kwargs:subprocess.run(command,check=True,capture_output=True))
@@ -226,7 +226,7 @@ class GenericTests(unittest.TestCase):
         self.assertEqual(target.read_bytes(),b'ambiguous');self.assertFalse(source.exists())
 
     def test_compiler_errors_survive_a_long_warning_tail(self):
-        with patch.object(sys,'path',[str(Path(__file__).parent/'windows_worker'),*sys.path]):
+        with patch.object(sys,'path',[str(Path(__file__).resolve().parent.parent/'windows_worker'),*sys.path]):
             from generic_builder import GenericBuilder
         log=Path(self.temp.name)/'compiler.log'
         log.write_text('App/Main.cs(2,3): error CS0103: MissingSymbol\n'+('warning CS8625: nullable detail\n'*3000))
@@ -237,7 +237,7 @@ class GenericTests(unittest.TestCase):
         self.assertLess(len(runner.tail()),25000)
 
     def test_cargo_declared_binary_can_keep_the_human_name(self):
-        with patch.object(sys,'path',[str(Path(__file__).parent/'windows_worker'),*sys.path]):
+        with patch.object(sys,'path',[str(Path(__file__).resolve().parent.parent/'windows_worker'),*sys.path]):
             from generic_builder import cargo_binary
         root=Path(self.temp.name)
         package={'manifest_path':str(root/'Cargo.toml'),'targets':[{'name':'humanname','kind':['bin']},{'name':'core','kind':['lib']}]}
@@ -406,13 +406,13 @@ class GenericTests(unittest.TestCase):
         self.assertEqual(acceptance_profile('rust-cargo','Clone calc.exe','rcalc'),'')
         self.assertEqual(acceptance_profile('cpp-cmake','Sans socle calc.exe','area'),'')
         self.assertEqual(acceptance_profile('cpp-cmake','Area application','surface'),'')
-        text=(Path(__file__).parent/'windows_worker/calculator_native_probe.ps1').read_text(encoding='utf-8-sig')
+        text=(Path(__file__).resolve().parent.parent/'windows_worker/calculator_native_probe.ps1').read_text(encoding='utf-8-sig')
         import re
         self.assertEqual(tuple(re.findall(r"^ Scenario '([^']+)'",text,re.M)),CALCULATOR_NATIVE_CHECKS)
 
     def test_worker_native_probe_keeps_negative_diagnostics_and_binds_the_binary(self):
         from native_recipes import CALCULATOR_NATIVE_CHECKS
-        with patch.object(sys,'path',[str(Path(__file__).parent/'windows_worker'),*sys.path]):
+        with patch.object(sys,'path',[str(Path(__file__).resolve().parent.parent/'windows_worker'),*sys.path]):
             from generic_builder import GenericBuilder
         # Synthetic unit fixture; actual Windows execution is checked separately.
         builder=GenericBuilder.__new__(GenericBuilder)
@@ -451,7 +451,7 @@ class GenericTests(unittest.TestCase):
         return root,reply
 
     def test_cmake_file_api_preserves_human_target_and_prefers_explicit_app(self):
-        with patch.object(sys,'path',[str(Path(__file__).parent/'windows_worker'),*sys.path]):
+        with patch.object(sys,'path',[str(Path(__file__).resolve().parent.parent/'windows_worker'),*sys.path]):
             from generic_builder import cmake_binary
         root,_=self.cmake_metadata_fixture(['kcalc','test_calculator'])
         self.assertEqual(cmake_binary(root,self.temp.name,'kcalc'),'kcalc')
@@ -459,7 +459,7 @@ class GenericTests(unittest.TestCase):
         self.assertEqual(cmake_binary(root,self.temp.name,'kcalc'),'app')
 
     def test_cmake_file_api_rejects_ambiguous_targets_and_traversal(self):
-        with patch.object(sys,'path',[str(Path(__file__).parent/'windows_worker'),*sys.path]):
+        with patch.object(sys,'path',[str(Path(__file__).resolve().parent.parent/'windows_worker'),*sys.path]):
             from generic_builder import cmake_binary
         root,reply=self.cmake_metadata_fixture(['one','two'])
         with self.assertRaisesRegex(ValueError,'Plusieurs cibles'):cmake_binary(root,self.temp.name,'other')
@@ -560,7 +560,7 @@ class GenericTests(unittest.TestCase):
 
     def test_missing_rea_operation_is_rejected_before_runtime_with_exact_example(self):
         import ast
-        tree=ast.parse(Path(__file__).with_name('sandbox_service.py').read_text(encoding='utf-8'))
+        tree=ast.parse((Path(__file__).resolve().parent.parent/'sandbox_service.py').read_text(encoding='utf-8'))
         node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='run_rea')
         namespace={}
         exec(compile(ast.Module(body=[node],type_ignores=[]),'run_rea','exec'),namespace)
