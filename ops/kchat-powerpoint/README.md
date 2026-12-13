@@ -33,3 +33,10 @@ any media generation or external send. No Hermes core files were modified.
 The account vision wrapper now calls the existing auxiliary media helper with a focused prompt, instead of forcing a full description before the requested verdict. Good/bad synthetic layout fixtures are required in the actual managed Python runtime.
 
 When a repaired same-named PPTX is exported twice in one turn, final chat attachments keep the latest version. Internal slide-N.png previews are omitted unless requested. All versions remain stored; distinct deck names and explicit multiple-version/preview requests are preserved. The actual chat route is covered by test_powerpoint_final_profile.py.
+
+## Sources
+
+The copies of KChat sources that accompanied this note were removed: they
+duplicated files at the repository root (or in `integrations/` and
+`plugins/kchat_account/`). The current versions live at the root; the original
+snapshot remains available in the Git history.

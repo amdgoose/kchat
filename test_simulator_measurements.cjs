@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const E=require('./static/simulator-engine-v6.js'),M=require('./static/simulator-measurements-v7.js');
+const E=require('./static/simulator-engine-v6.js'),M=require('./qa/simulator-baselines/simulator-measurements-v7.js');
 const cfg=extra=>E.normalize({...E.DEFAULTS,...E.MODELS.hf_qwen_qwen3_6_35b_a3b,...E.GPUS.mi210,...E.LINKS.xgmi_mi210,model:'hf_qwen_qwen3_6_35b_a3b',gpu:'mi210',gpus:2,link:'xgmi_mi210',topology:'direct',algorithm:'ring',...extra},true);
 test('measurement scope matches only the measured model, GPU, precision, TP, batch and link',()=>{
   assert.ok(M.matching(cfg()));
@@ -15,7 +15,7 @@ test('legacy Qwen preset can show the same server reference without changing its
   assert.equal(E.estimate(cfg({memory:1})).runnable,false);
 });
 test('published decode and end-to-end references reproduce raw isolated engine measurements',()=>{
-  const raw=require('./static/simulator-kchat-reference-v7.json');
+  const raw=require('./qa/simulator-baselines/simulator-kchat-reference-v7.json');
   for(const point of raw.enginePoints){
     const runs=raw.engineRuns.filter(r=>r.target_context===point.targetContext);
     assert.equal(runs.length,2);assert.equal(point.repeats,2);

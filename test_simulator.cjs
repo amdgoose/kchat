@@ -194,7 +194,7 @@ test('new GPU ceilings use dense compute, shared RAM reserves and one-way Blackw
   assert.equal(E.estimate(cfg({...E.GPUS.b300,...E.LINKS.nvswitch_blackwell,gpu:'b300',link:'nvswitch_blackwell',gpus:2})).link.valid,true);
 });
 test('new fields preserve the V2 default estimate exactly',()=>{
-  const V2=require('./static/simulator-engine-v2.js');
+  const V2=require('./qa/simulator-baselines/simulator-engine-v2.js');
   for(const model of ['llama8q4','llama8bf16','llama70q4','qwen35']){
     const c={...V2.DEFAULTS,...V2.MODELS[model],model,gpus:2};
     const before=V2.estimate(c),after=E.estimate(c);
@@ -203,7 +203,7 @@ test('new fields preserve the V2 default estimate exactly',()=>{
   }
 });
 test('all four locales translate static and dynamic messages, with consistent dictionary rows',()=>{
-  const rows=require('./static/simulator-locale-data-v6.js'),seen=new Map();
+  const rows=require('./static/simulator-locale-data-v9.js'),seen=new Map();
   assert.ok(rows.length>400);
   for(const row of rows){assert.equal(row.length,4);assert.ok(row.every(s=>s.trim()));if(seen.has(row[0]))assert.deepEqual(row,seen.get(row[0]));seen.set(row[0],row);}
   const fs=require('node:fs'),vm=require('node:vm');let chosen='en';
@@ -243,7 +243,7 @@ test('saved Qwen catalogue defaults migrate without resetting GPU, precision or 
   const customShape={...old,layers:41};assert.equal(E.migrateSaved(customShape),customShape);
 });
 test('the Qwen repair changes only two catalogue profiles; partial architectures retain coverage metadata',()=>{
-  const before=require('./static/simulator-catalog-v3.js').models,after=require('./static/simulator-catalog-v4.js').models;
+  const before=require('./qa/simulator-baselines/simulator-catalog-v3.js').models,after=require('./qa/simulator-baselines/simulator-catalog-v4.js').models;
   const reviewed=new Set(['hf_qwen_qwen3_5_35b_a3b','hf_qwen_qwen3_6_35b_a3b']);
   assert.deepEqual(Object.keys(before),Object.keys(after));
   for(const [id,m]of Object.entries(before))if(!reviewed.has(id))assert.deepEqual(after[id],m,id);
@@ -264,7 +264,7 @@ test('every catalogue entry yields finite positive projections on MI210, includi
   assert.equal(approximate,81);assert.ok(minimal>0);
 });
 test('warning-only architecture handling preserves every V4 mathematical projection',()=>{
-  const V4=require('./static/simulator-engine-v4.js');
+  const V4=require('./qa/simulator-baselines/simulator-engine-v4.js');
   for(const [model,m]of Object.entries(E.MODELS)){
     const c={...E.DEFAULTS,...m,model,gpus:2},before=V4.estimate(c),after=E.estimate(c);
     near(after.start.tps,before.start.tps);near(after.memory.perGPU,before.memory.perGPU);near(after.ttft,before.ttft);
