@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python (tests sans Hermes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Installer les dépendances
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt ruff
+      - name: Lint (erreurs bloquantes uniquement)
+        # Syntaxe invalide et noms non définis. Les règles de style viendront
+        # avec la réorganisation et le formatage du code.
+        run: ruff check --select E9,F63,F7,F82 --exclude legacy .
+      - name: Tests de déploiement
+        run: python -m unittest discover -s deploy -p 'test_*.py' -v
+      - name: Tests backend indépendants de Hermes
+        # Les autres modules test_*.py importent Hermes (hermes_yaml, etc.)
+        # et ne tournent que sur un serveur où Hermes est installé.
+        run: |
+          python -m unittest -v \
+            test_chat_stream \
+            test_current_time \
+            test_document_image_reference \
+            test_gpu_profiler_runtime \
+            test_gpu_profiling \
+            test_native_autorepair \
+            test_native_catalog \
+            test_native_generic \
+            test_native_runtime_render \
+            test_native_safe_files \
+            test_native_sdk_probe \
+            test_pdf_text_layout \
+            test_profiler_retention \
+            test_qwen4_profiler_compat \
+            test_rea_update \
+            test_roofline_point_metadata \
+            test_turn_generation_budget \
+            test_video_dialogue \
+            test_video_sound \
+            test_web_sources \
+            test_workspace_arguments
+
+  frontend:
+    name: Frontend (Node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Tests frontend et Markdown
+        run: |
+          node test_frontend.cjs
+          node test_markdown.cjs
+      - name: Tests du simulateur
+        run: node --test test_simulator.cjs test_simulator_measurements.cjs test_simulator_prediction.cjs test_simulator_transitions.cjs

@@ -84,6 +84,8 @@ node test_markdown.cjs
 node --test test_simulator.cjs
 ```
 
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request: a blocking-errors Ruff lint, the deployment tests, the backend test modules that do not import Hermes, and the Node frontend, Markdown and simulator tests. The Hermes-dependent modules still have to be run on a server with Hermes installed.
+
 Backend tests use a temporary database and mocked delivery transports. Live checks on the reference server also covered two independent accounts, two sub-agents, file handling, a scheduled task executed after a service restart, recurring tasks, and cancellation.
 
 ## Data and licensing
