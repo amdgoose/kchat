@@ -1,4 +1,5 @@
 """Verify composer control placement and one model label with a real answer."""
+
 import json
 from pathlib import Path
 import sys
@@ -15,7 +16,8 @@ def run(fixture, proofs):
         browser = playwright.chromium.launch(executable_path='/usr/bin/chromium', headless=True, args=args)
         context = browser.new_context(viewport={'width': 1365, 'height': 1000})
         context.add_cookies([{'name': 'kchat_session', 'value': fixture['cookies'][1], 'url': fixture['base_url']}])
-        page = context.new_page(); page.on('pageerror', lambda error: errors.append(str(error)))
+        page = context.new_page()
+        page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(fixture['base_url'])
         expect(page.locator('#workspace')).to_be_visible()
         page.locator('#prompt').fill('Sans outil, réponds uniquement en gras avec le nombre 4.')
@@ -34,16 +36,23 @@ def run(fixture, proofs):
             expect(page.get_by_label('Projet de la conversation')).to_be_visible()
             expect(page.locator('#document-mode')).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-            page.screenshot(path=str(proofs/(label+'.png')), full_page=True)
+            page.screenshot(path=str(proofs / (label + '.png')), full_page=True)
         assert not errors, errors
         browser.close()
-    return {'status': 'PASS', 'project_documents_below_textarea': True, 'one_model_label_in_footer': True,
-            'feedback_share_controls_present': True, 'desktop_mobile': True, 'browser_errors': errors}
+    return {
+        'status': 'PASS',
+        'project_documents_below_textarea': True,
+        'one_model_label_in_footer': True,
+        'feedback_share_controls_present': True,
+        'desktop_mobile': True,
+        'browser_errors': errors,
+    }
 
 
 if __name__ == '__main__':
     fixture = json.loads(Path(sys.argv[1]).read_text())
-    proofs = Path(sys.argv[2]); proofs.mkdir(parents=True, exist_ok=True)
+    proofs = Path(sys.argv[2])
+    proofs.mkdir(parents=True, exist_ok=True)
     result = run(fixture, proofs)
-    (proofs/'layout-result.json').write_text(json.dumps(result, indent=2))
+    (proofs / 'layout-result.json').write_text(json.dumps(result, indent=2))
     print(json.dumps(result))

@@ -111,7 +111,7 @@ identifiants Docker de cette exécution historique.
 Depuis `/home/arnaud/HERMES/ops/kchat-regression` :
 
 ```sh
-PYTHONPATH=/home/arnaud/HERMES/tools/kchat:/home/arnaud/.hermes/hermes-agent /home/arnaud/HERMES/.venv/bin/python -m unittest discover -s tests -v
+PYTHONPATH=/home/arnaud/HERMES/tools/kchat:/home/arnaud/HERMES/tools/kchat/tests:/home/arnaud/.hermes/hermes-agent /home/arnaud/HERMES/.venv/bin/python -m unittest discover -s tests -v
 ```
 
 Ces tests utilisent des comptes et transports simulés. Le parcours `--full`

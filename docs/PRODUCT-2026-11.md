@@ -142,8 +142,8 @@ de tenir compte des messages créés depuis cette sauvegarde.
 
 ```sh
 python -m pytest -q -rs
-node test_frontend.cjs
-node test_markdown.cjs
+node tests/test_frontend.cjs
+node tests/test_markdown.cjs
 ```
 
 `test_product_suite.py` vérifie les projets et leurs contrôles d’accès, les

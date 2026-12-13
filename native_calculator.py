@@ -3,25 +3,29 @@
 The launcher does not contain the packaged Calculator's UI/math implementation.
 This is an explicit functional recreation, not recovered Microsoft source code.
 """
-LAUNCHER_SHA256='621ba3934afc45c35a4ee16386f4da30119f39fa243e8dc8fef3491a76f829d8'
-KIND='calculator-wpf-v1'
+
+LAUNCHER_SHA256 = '621ba3934afc45c35a4ee16386f4da30119f39fa243e8dc8fef3491a76f829d8'
+KIND = 'calculator-wpf-v1'
 
 
-def for_attachments(account,user,attachments,name):
+def for_attachments(account, user, attachments, name):
     import hashlib
+
     for item in attachments:
-        if not isinstance(item,dict) or item.get('name','').lower()!='calc.exe':continue
-        target=account.file_for(user,item.get('id'))
-        if target['size']!=49152:continue
-        if hashlib.sha256(target['path'].read_bytes()).hexdigest()==LAUNCHER_SHA256:
-            return starter(name),{'kind':KIND,'target_sha256':LAUNCHER_SHA256,'target_name':'calc.exe'}
-    return None,None
+        if not isinstance(item, dict) or item.get('name', '').lower() != 'calc.exe':
+            continue
+        target = account.file_for(user, item.get('id'))
+        if target['size'] != 49152:
+            continue
+        if hashlib.sha256(target['path'].read_bytes()).hexdigest() == LAUNCHER_SHA256:
+            return starter(name), {'kind': KIND, 'target_sha256': LAUNCHER_SHA256, 'target_name': 'calc.exe'}
+    return None, None
 
 
 def starter(name='kcalc'):
-    name=name or 'kcalc'
+    name = name or 'kcalc'
     return {
-        'App/App.csproj':r'''<Project Sdk="Microsoft.NET.Sdk">
+        'App/App.csproj': r'''<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
@@ -29,12 +33,12 @@ def starter(name='kcalc'):
     <RootNamespace>KChatCalculator</RootNamespace>
   </PropertyGroup>
 </Project>
-'''.replace('__APP__',name),
-        'App/App.xaml':r'''<Application x:Class="KChatCalculator.App"
+'''.replace('__APP__', name),
+        'App/App.xaml': r'''<Application x:Class="KChatCalculator.App"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Startup="Start"/>
 ''',
-        'App/App.xaml.cs':r'''using System.Windows;
+        'App/App.xaml.cs': r'''using System.Windows;
 namespace KChatCalculator;
 public partial class App : Application
 {
@@ -45,7 +49,7 @@ public partial class App : Application
     }
 }
 ''',
-        'App/CalculatorEngine.cs':r'''using System;
+        'App/CalculatorEngine.cs': r'''using System;
 using System.Globalization;
 namespace KChatCalculator;
 
@@ -142,7 +146,7 @@ public sealed class CalculatorEngine
     };
 }
 ''',
-        'App/CalculatorWindow.cs':r'''using System;
+        'App/CalculatorWindow.cs': r'''using System;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -216,14 +220,14 @@ public sealed class CalculatorWindow : Window
         display.CaretIndex = display.Text.Length;
     }
 }
-'''.replace('__APP__',name),
-        'Tests/Tests.csproj':r'''<Project Sdk="Microsoft.NET.Sdk">
+'''.replace('__APP__', name),
+        'Tests/Tests.csproj': r'''<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><PlatformTarget>x64</PlatformTarget></PropertyGroup>
   <ItemGroup><Compile Include="../App/CalculatorEngine.cs" Link="CalculatorEngine.cs"/></ItemGroup>
 </Project>
 ''',
-        'Tests/Program.cs':r'''using KChatCalculator;
+        'Tests/Program.cs': r'''using KChatCalculator;
 using System;
 using System.Collections.Generic;
 
@@ -277,12 +281,12 @@ static class Program
     }
 }
 ''',
-        'README-native.txt':'''KChat native calculator starter v1
+        'README-native.txt': '''KChat native calculator starter v1
 Functional recreation for the identified Windows Calculator launcher; not recovered Microsoft source.
 Native WPF interface, standard immediate arithmetic, decimal arithmetic (28-29 significant digits),
 percentages, sign, square, square root, reciprocal, memory and keyboard input.
 Square root uses the platform floating point square root. Scientific/programmer/converter modes are not included.
 Tests are console business scenarios; independent UIAutomation is supplied by the trusted Windows worker.
 Extract the complete delivery ZIP and run app/__APP__.exe, keeping its DLL files beside it.
-'''.replace('__APP__',name)
+'''.replace('__APP__', name),
     }

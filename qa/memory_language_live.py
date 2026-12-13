@@ -1,4 +1,5 @@
 """Real-model regression for remembered reply language with French UI settings."""
+
 import asyncio
 import json
 from pathlib import Path
@@ -16,7 +17,9 @@ def plain(text):
 def spanish(text):
     value = plain(text)
     assert re.search(r'\b(hola|estoy|como|gracias|ayudarte|puedo|encuentro|todo|necesitas|listo|y tu)\b', value), text
-    assert not re.search(r'\b(et|toi|vous|comment|puis.je|aujourd.hui|je|t.aider|bonjour|salut|merci|ici)\b', value), text
+    assert not re.search(r'\b(et|toi|vous|comment|puis.je|aujourd.hui|je|t.aider|bonjour|salut|merci|ici)\b', value), (
+        text
+    )
 
 
 def french(text):
@@ -39,9 +42,16 @@ def german(text):
 
 async def run(fixture):
     base = fixture['base_url']
-    clients = [httpx.AsyncClient(base_url=base, cookies={'kchat_session': token},
-                headers={'Origin': base, 'X-KChat-Request': '1'}, timeout=240, trust_env=False)
-               for token in fixture['cookies']]
+    clients = [
+        httpx.AsyncClient(
+            base_url=base,
+            cookies={'kchat_session': token},
+            headers={'Origin': base, 'X-KChat-Request': '1'},
+            timeout=240,
+            trust_env=False,
+        )
+        for token in fixture['cookies']
+    ]
     sessions = []
     report = []
 
@@ -57,13 +67,18 @@ async def run(fixture):
 
     async def answer(client, sid, label, text, validate):
         final = None
-        async with client.stream('POST', '/api/sessions/' + sid + '/chat', json={'text': text, 'files': [], 'documents': []}) as response:
+        async with client.stream(
+            'POST', '/api/sessions/' + sid + '/chat', json={'text': text, 'files': [], 'documents': []}
+        ) as response:
             response.raise_for_status()
             async for line in response.aiter_lines():
-                if not line.startswith('data: '): continue
+                if not line.startswith('data: '):
+                    continue
                 event = json.loads(line[6:])
-                if event['type'] == 'error': raise AssertionError(event['text'])
-                if event['type'] == 'complete': final = event
+                if event['type'] == 'error':
+                    raise AssertionError(event['text'])
+                if event['type'] == 'complete':
+                    final = event
         assert final, label
         print(json.dumps({'case': label, 'answer': final['text']}, ensure_ascii=False), flush=True)
         validate(final['text'])
@@ -76,19 +91,39 @@ async def run(fixture):
         await post(client, '/personal/memory', {'action': 'forget', 'name': 'Langue'})
         old = await session(client)
         await answer(client, old, 'before_memory_french_history', 'Comment vas-tu ?', french)
-        await post(client, '/personal/memory', {'action': 'save', 'name': 'Langue', 'text': 'Je veux que tu me repondes en espagnol'})
+        await post(
+            client,
+            '/personal/memory',
+            {'action': 'save', 'name': 'Langue', 'text': 'Je veux que tu me repondes en espagnol'},
+        )
         await answer(client, old, 'spanish_in_existing_french_conversation', 'comment vas tu ?', spanish)
         fresh = await session(client)
         await answer(client, fresh, 'spanish_in_new_conversation', 'comment vas tu ?', spanish)
-        await answer(client, fresh, 'current_turn_explicit_french', 'Réponds en français pour cette réponse. Comment vas-tu ?', french)
-        await answer(client, fresh, 'spanish_preference_still_applies_next_turn', 'Et maintenant, comment vas-tu ?', spanish)
+        await answer(
+            client,
+            fresh,
+            'current_turn_explicit_french',
+            'Réponds en français pour cette réponse. Comment vas-tu ?',
+            french,
+        )
+        await answer(
+            client, fresh, 'spanish_preference_still_applies_next_turn', 'Et maintenant, comment vas-tu ?', spanish
+        )
         await answer(clients[1], await session(clients[1]), 'other_account_stays_french', 'Comment vas-tu ?', french)
         await post(client, '/personal/memory', {'action': 'forget', 'name': 'Langue'})
-        await answer(client, await session(client), 'forgotten_preference_returns_to_french', 'Comment vas-tu ?', french)
+        await answer(
+            client, await session(client), 'forgotten_preference_returns_to_french', 'Comment vas-tu ?', french
+        )
         for code, validate in [('en', english), ('de', german), ('es', spanish)]:
             await post(clients[1], '/profile/preferences', {'language': code, 'theme': 'khassoum', 'color': 'lime'})
             for question in ['Comment vas-tu ?', 'comment vas tu ?']:
-                await answer(clients[1], await session(clients[1]), 'no_memory_uses_interface_' + code + '_' + question, question, validate)
+                await answer(
+                    clients[1],
+                    await session(clients[1]),
+                    'no_memory_uses_interface_' + code + '_' + question,
+                    question,
+                    validate,
+                )
         preferences = (await client.get('/api/profile')).json()['preferences']
         assert preferences['language'] == 'fr', preferences
         return {'status': 'PASS', 'interface_language': 'fr', 'cases': report}
@@ -98,7 +133,8 @@ async def run(fixture):
         for client, sid in reversed(sessions):
             response = await client.post('/api/sessions/' + sid + '/delete', json={})
             assert response.status_code == 200, response.text
-        for client in clients: await client.aclose()
+        for client in clients:
+            await client.aclose()
 
 
 if __name__ == '__main__':

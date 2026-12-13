@@ -1,4 +1,5 @@
 """FIFO admission and per-answer measurements for the single KChat web worker."""
+
 import asyncio
 import json
 import time
@@ -26,10 +27,16 @@ async def admit(running, sid, events):
             events.admitted = time.monotonic()
             return
         if position != previous:
-            await events.put({'type': 'status', 'persistent': True, 'position': position,
-                              'text': f'En attente · position {position} dans la file'})
+            await events.put(
+                {
+                    'type': 'status',
+                    'persistent': True,
+                    'position': position,
+                    'text': f'En attente · position {position} dans la file',
+                }
+            )
             previous = position
-        await asyncio.sleep(.25)
+        await asyncio.sleep(0.25)
 
 
 class TurnEvents(asyncio.Queue):
@@ -56,10 +63,12 @@ class TurnEvents(asyncio.Queue):
             with self.app.db() as connection:
                 message = connection.execute(
                     "SELECT id FROM messages WHERE session=? AND role='assistant' AND created>=? ORDER BY id DESC LIMIT 1",
-                    (self.sid, self.created)).fetchone()
+                    (self.sid, self.created),
+                ).fetchone()
                 if message:
                     event['message_id'] = message['id']
-                    connection.execute('INSERT OR REPLACE INTO answer_metrics VALUES (?,?)',
-                                       (message['id'], json.dumps(metrics)))
+                    connection.execute(
+                        'INSERT OR REPLACE INTO answer_metrics VALUES (?,?)', (message['id'], json.dumps(metrics))
+                    )
                 connection.execute('UPDATE sessions SET stats=? WHERE id=?', (json.dumps(metrics), self.sid))
         await super().put(event)

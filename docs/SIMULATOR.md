@@ -18,7 +18,7 @@ same preference, and storage events synchronize changes from other KChat tabs.
 - `qa/simulator-baselines/`: earlier engines, catalogues and the V7 measurement assets,
   kept only as regression baselines for the Node tests. They are not served or deployed.
 - `static/simulator-nav.css`: scoped addition to the existing chat header.
-- `test_simulator.cjs`: `node --test test_simulator.cjs` (53 tests).
+- `tests/test_simulator.cjs`: `node --test tests/test_simulator.cjs` (53 tests).
 - `qa/build_simulator_catalog.py`: regenerate the catalogue from the public source
   snapshot `qa/simulator-catalog-sources.json`; no model weights are needed.
 

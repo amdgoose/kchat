@@ -90,6 +90,7 @@ Faire relire les profils et outils à la passerelle déjà en service :
 # Exécuter avec le Python de Hermes, en adaptant la racine.
 from pathlib import Path
 from gateway.control_socket import rescan_gateway_profiles, reload_gateway_plugins
+
 home = Path('/home/kchat/.hermes')
 rescan_gateway_profiles(home)
 reload_gateway_plugins(home, profile_home=home / 'profiles/kchat')

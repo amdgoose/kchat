@@ -1,4 +1,5 @@
 """Relay native chat events without a reflection timer or automatic replay."""
+
 import json
 
 
@@ -19,8 +20,11 @@ def tool_status(event, data):
         if name in stages:
             return {'type': 'status', 'persistent': True, 'text': stages[name]}
         if name in ('kchat_generate_video', 'khassoum_generate_video', 'video_generate'):
-            return {'type': 'status', 'persistent': True,
-                    'text': 'Animation vidéo en cours : calcul des images et du son…'}
+            return {
+                'type': 'status',
+                'persistent': True,
+                'text': 'Animation vidéo en cours : calcul des images et du son…',
+            }
         if name in ('kchat_generate_image', 'khassoum_generate_image', 'image_generate'):
             return {'type': 'status', 'persistent': True, 'text': 'Génération de l’image en cours…'}
     if event == 'tool.failed':
@@ -29,10 +33,11 @@ def tool_status(event, data):
 
 
 async def stream(client, upstream, native, headers, body):
-    async with client.stream('POST', upstream+'/api/sessions/'+native+'/chat/stream',
-                             headers=headers, json=body) as response:
+    async with client.stream(
+        'POST', upstream + '/api/sessions/' + native + '/chat/stream', headers=headers, json=body
+    ) as response:
         if response.status_code != 200:
-            raise RuntimeError('Upstream status '+str(response.status_code))
+            raise RuntimeError('Upstream status ' + str(response.status_code))
         name = ''
         async for line in response.aiter_lines():
             if line.startswith('event:'):

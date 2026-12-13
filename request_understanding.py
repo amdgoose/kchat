@@ -1,7 +1,8 @@
 """Stable intent guidance and narrowly scoped routing corrections."""
+
 import re
 
-CONTEXT='''
+CONTEXT = '''
 
 [UNDERSTAND THE CURRENT HUMAN REQUEST]
 Read the whole request and the relevant conversation context. Quietly interpret an obvious spelling mistake or missing letter when the intended meaning is clear; do not turn it into a refusal, a different task or a new restriction. Do not change ages, names, numbers, quoted dialogue, addresses or recipients while interpreting typos.
@@ -12,20 +13,34 @@ For a follow-up requesting an existing result, use the actual matching artifact 
 Use the language selected for this turn in your answer and newly written captions; preserve quoted dialogue in its requested language. Describe only actions and checks supported by actual tool results. Questions about capabilities, problems or past refusals do not themselves request a new generation or an external send.
 '''
 
-def one_typo(word,target):
+
+def one_typo(word, target):
     """A single insertion/deletion/substitution or adjacent transposition."""
-    if word==target:return True
-    if abs(len(word)-len(target))>1:return False
-    if len(word)==len(target):
-        changed=[i for i,(a,b) in enumerate(zip(word,target)) if a!=b]
-        if len(changed)==1:return True
-        return len(changed)==2 and changed[1]==changed[0]+1 and word[changed[0]]==target[changed[1]] and word[changed[1]]==target[changed[0]]
-    shorter,longer=sorted((word,target),key=len)
-    return any(shorter==longer[:i]+longer[i+1:] for i in range(len(longer)))
+    if word == target:
+        return True
+    if abs(len(word) - len(target)) > 1:
+        return False
+    if len(word) == len(target):
+        changed = [i for i, (a, b) in enumerate(zip(word, target)) if a != b]
+        if len(changed) == 1:
+            return True
+        return (
+            len(changed) == 2
+            and changed[1] == changed[0] + 1
+            and word[changed[0]] == target[changed[1]]
+            and word[changed[1]] == target[changed[0]]
+        )
+    shorter, longer = sorted((word, target), key=len)
+    return any(shorter == longer[:i] + longer[i + 1 :] for i in range(len(longer)))
+
 
 def routing_text(text):
     # This only recognizes the name of an available channel. It never edits
     # message text, file names, quoted data, recipient addresses or numbers.
     # Send verbs/question filters and ownership checks still decide authority.
-    return re.sub(r'(?<![\w./:@-])[a-z]{7,9}(?![\w/:@-]|\.\w)',
-                  lambda match:'whatsapp' if one_typo(match.group().casefold(),'whatsapp') else match.group(),text,flags=re.I)
+    return re.sub(
+        r'(?<![\w./:@-])[a-z]{7,9}(?![\w/:@-]|\.\w)',
+        lambda match: 'whatsapp' if one_typo(match.group().casefold(), 'whatsapp') else match.group(),
+        text,
+        flags=re.I,
+    )

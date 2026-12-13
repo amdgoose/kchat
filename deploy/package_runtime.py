@@ -1,11 +1,24 @@
 """Export committed Hermes code only; never include a live profile or credentials."""
+
 import argparse
 from pathlib import Path, PurePosixPath
 import subprocess
 import tarfile
 
-PREFIXES = {'tools', 'hermes_cli', 'agent', 'providers', 'gateway', 'cron',
-            'native', 'acp_adapter', 'tui_gateway', 'hermes', 'hermes_platform', 'plugins'}
+PREFIXES = {
+    'tools',
+    'hermes_cli',
+    'agent',
+    'providers',
+    'gateway',
+    'cron',
+    'native',
+    'acp_adapter',
+    'tui_gateway',
+    'hermes',
+    'hermes_platform',
+    'plugins',
+}
 
 
 def package(repo, output):
@@ -22,9 +35,13 @@ def package(repo, output):
                 path = PurePosixPath(entry.name)
                 if not entry.isfile() or any(x.startswith('.') for x in path.parts):
                     continue
-                wanted = (len(path.parts) == 1 and (path.suffix == '.py' or path.name in
-                          {'pyproject.toml', 'README.md', 'LICENSE', 'compat_manifest.json'})) or (
-                          path.parts[0] in PREFIXES and path.suffix in {'.py', '.json', '.yaml', '.md'})
+                wanted = (
+                    len(path.parts) == 1
+                    and (
+                        path.suffix == '.py'
+                        or path.name in {'pyproject.toml', 'README.md', 'LICENSE', 'compat_manifest.json'}
+                    )
+                ) or (path.parts[0] in PREFIXES and path.suffix in {'.py', '.json', '.yaml', '.md'})
                 if wanted:
                     target.addfile(entry, source.extractfile(entry))
                     count += 1

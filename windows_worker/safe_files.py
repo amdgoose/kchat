@@ -1,4 +1,5 @@
 """Read untrusted build outputs only through handles confined to the project."""
+
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -12,8 +13,9 @@ def verify_handle(stream, anchor):
         import ctypes
         from ctypes import wintypes
         import msvcrt
+
         api = ctypes.WinDLL('kernel32', use_last_error=True)
-        api.GetFinalPathNameByHandleW.argtypes = [wintypes.HANDLE,wintypes.LPWSTR,wintypes.DWORD,wintypes.DWORD]
+        api.GetFinalPathNameByHandleW.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
         api.GetFinalPathNameByHandleW.restype = wintypes.DWORD
         name = ctypes.create_unicode_buffer(32768)
         length = api.GetFinalPathNameByHandleW(msvcrt.get_osfhandle(stream.fileno()), name, len(name), 0)
@@ -45,7 +47,7 @@ def append_project(path, anchor):
 
 
 def write_new_source(path, anchor, content):
-    path=Path(path)
+    path = Path(path)
     if not path.resolve().is_relative_to(Path(anchor).absolute()):
         raise ValueError('Chemin source hors du projet Windows.')
     if path.exists():
