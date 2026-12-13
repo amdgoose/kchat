@@ -2,6 +2,21 @@
 
 KChat is a private, multi-user web interface powered by **Hermes Agent**. This repository contains the application source, frontend, account-scoped tools, Hermes administration extension, media adapters, tests, and deployment tools for installation on another server.
 
+## Current deployment — December 2026
+
+The reference deployment uses **Qwen4-35B-A3B BF16 on two MI210 GPUs**.
+Ordinary chat and code use native fast reasoning by default; direct document
+and delivery turns keep thinking off. Profiling supports this pinned runtime,
+and captures remain until their owner deletes them. LTX generation and Retake
+weights remain pinned in CPU RAM across jobs and mode changes. PDF, Word,
+Excel and PowerPoint requests accept common French/English vocabulary and
+clear spelling mistakes, with real exported attachments.
+
+See [the December release and validation](docs/RELEASE-2026-12-13.md).
+Model weights, profiles with credentials and generated user content are not included.
+The older MI210 GEMV/MoE tuning packages remain archived for their validated
+Qwen3.6 runtime; they are not automatically applied to Qwen4.
+
 ## Features
 
 - Public, browser-only LLM performance simulator at `/simulator`: 172 model presets across 28 families, 12 GPU/APU profiles, searchable size/family filters, KChat-synchronized French/English/Spanish/German UI, editable architecture/cache parameters, PCIe/xGMI/NVLink/NVSwitch paths and TP scaling, memory validation, roofline/context/batch charts, observed-efficiency comparison and timed text examples. Presets use uncalibrated projections with architecture-coverage warnings. Memory, context, interconnect and basic tensor partitions must be feasible before headline TPS or timings appear; hypothetical sizing math is separate and does not model CPU offload. Analytical predictions stay primary. Users can optionally compare their own measured decode rate; observations never calibrate the prediction or replace the simulated speed. GPU changes and saved scenarios reconcile incompatible named link presets with an explicit editable PCIe fallback; custom links and physical feasibility checks are preserved. See [the simulator method](docs/SIMULATOR.md).

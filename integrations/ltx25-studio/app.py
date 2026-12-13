@@ -109,10 +109,10 @@ def cancel():
     cancel_requested.set()
     with process_lock:
         if process is not None and process.poll() is None:
-            os.killpg(process.pid, signal.SIGTERM)
-            return 'Arrêt demandé. La mémoire GPU sera libérée.'
-        engine.close()
-    return 'Aucune génération active. Le cache du moteur a été libéré.'
+            if hasattr(process,'cancel'):process.cancel()
+            else:os.killpg(process.pid, signal.SIGTERM)
+            return 'Arrêt demandé. Les poids du modèle restent en mémoire.'
+    return 'Aucune génération active. Le moteur reste prêt en mémoire.'
 
 def generate(prompt, image, resolution, frames, fps, seed, strength, continuation_video=None, sequence_key=None,anchor_image=None,continuity_anchor=False):
     global process,active_sequence_key
@@ -198,10 +198,10 @@ def generate(prompt, image, resolution, frames, fps, seed, strength, continuatio
                 child = process
             while child.poll() is None:
                 if cancel_requested.is_set():
-                    try:
-                        child.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        os.killpg(child.pid, signal.SIGKILL)
+                    if hasattr(child,'cancel'):child.cancel()
+                    else:
+                        try:child.wait(timeout=5)
+                        except subprocess.TimeoutExpired:os.killpg(child.pid, signal.SIGKILL)
                 with log.open('rb') as reader:
                     reader.seek(max(0, log.stat().st_size - 10000))
                     tail = reader.read().decode(errors='replace')
@@ -228,8 +228,10 @@ def generate(prompt, image, resolution, frames, fps, seed, strength, continuatio
     finally:
         with process_lock:
             if process is not None and process.poll() is None:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait()
+                if hasattr(process,'cancel'):
+                    process.cancel();process.wait(timeout=1800)
+                else:
+                    os.killpg(process.pid, signal.SIGKILL);process.wait()
             process = None
             active_sequence_key=None
         operation.release()
@@ -256,7 +258,7 @@ with gr.Blocks(title='LTX Atelier · Local') as demo:
                 with gr.Accordion('Réglages avancés', open=False):
                     seed = gr.Number(value=-1, precision=0, label='Seed · -1 pour aléatoire')
                     strength = gr.Slider(0, 1, value=0.8, label='Fidélité à l’image de départ')
-                    gr.Markdown('Modèle distilled, 8 étapes. Chargement par couches depuis le disque pour limiter la mémoire. Décodeur convolutionnel officiel, plus léger.')
+                    gr.Markdown('Modèle distilled, 8 étapes. Poids conservés en RAM et transférés par couches vers le GPU. Décodeur convolutionnel officiel, plus léger.')
                 with gr.Row():
                     create = gr.Button('Générer la vidéo', variant='primary')
                     stop = gr.Button('Arrêter', variant='stop')
@@ -297,7 +299,9 @@ with gr.Blocks(title='LTX Atelier · Local') as demo:
         with process_lock:
             if active_sequence_key!=key:return 'Ce segment n’est pas le calcul actif.'
             cancel_requested.set()
-            if process is not None and process.poll() is None:os.killpg(process.pid,signal.SIGTERM)
+            if process is not None and process.poll() is None:
+                if hasattr(process,'cancel'):process.cancel()
+                else:os.killpg(process.pid,signal.SIGTERM)
         return 'Arrêt du segment demandé.'
     with gr.Row(visible=False):
         sequence_text=gr.Textbox();sequence_image=gr.File(type='filepath');sequence_previous=gr.File(type='filepath');sequence_seed=gr.Number(precision=0);sequence_id=gr.Textbox()

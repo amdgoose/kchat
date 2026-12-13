@@ -1,0 +1,14 @@
+diff --git a/gateway/platforms/api_server.py b/gateway/platforms/api_server.py
+index 8e4213ac72..15d90cd6a3 100644
+--- a/gateway/platforms/api_server.py
++++ b/gateway/platforms/api_server.py
+@@ -2253,6 +2253,9 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
+             "memory_manager": self._memory_sessions.checkout(session_id)}
+         if request_service_tier is not _REQUEST_OPTION_MISSING:
+             agent_kwargs["service_tier"] = request_service_tier
++        from gateway.platforms.api_server_model_options import request_tool_choice_overrides
++        agent_kwargs["request_overrides"] = request_tool_choice_overrides(
++            model_options, agent_kwargs.get("request_overrides"))
+         agent = AIAgent(**agent_kwargs)
+         attach_primary_auth_failure(agent, failure_for_route(_primary_auth_failure, resolved_route, runtime_kwargs))
+         route_source = (

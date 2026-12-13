@@ -14,6 +14,18 @@
     "model_tested": "qwen3.6-35b-a3b"
   },
   "current_release": {
+    "date": "2026-12-13",
+    "guide": "docs/RELEASE-2026-12-13.md",
+    "model": "qwen4-35b-a3b",
+    "dtype": "bfloat16",
+    "tensor_parallel_size": 2,
+    "hermes_commit": "caafe5389ae585ef77387a962aee05b1bcf17029",
+    "runtime_image": "kchat-private-tools:rea-v2",
+    "inference_image": "vllm/vllm-openai-rocm@sha256:2cffe55386c86a93924b65bb33eb200019f336e62b300db4b3a35ce49343be48",
+    "validation": "84 deployed application/document tests; six live FR/EN typo cases with reopened files; export checks recorded in docs/GITHUB-SYNC-2026-12-13.md",
+    "limits": "Source-only sync; individual latency samples; no new model comparison or 140s video render"
+  },
+  "previous_release": {
     "date": "2026-11-22",
     "source_commit": "754a56e8c85da6b3b2bf563be5cfa57e9b291da8",
     "runtime_image": "kchat-private-tools:rea-v2",

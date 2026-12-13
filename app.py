@@ -907,6 +907,8 @@ async def chat(sid: str, payload: Chat, request: Request):
                 body['model_options'] = {'tool_choice': 'none'}
             import turn_generation
             requested_formats=turn_policy.current({**dict(u),'session':sid})['formats']
+            import document_requests
+            body['message']+=document_requests.context(requested_formats)
             if 'pdf' in requested_formats:
                 import document_context
                 body['message']+=document_context.context({**dict(u),'session':sid})
@@ -924,6 +926,9 @@ async def chat(sid: str, payload: Chat, request: Request):
             thinking_budget=turn_generation.thinking_budget(generation_profile,model.get('default'))
             if thinking_budget is not None:
                 body.setdefault('model_options',{})['thinking_token_budget']=thinking_budget
+            default_options=turn_generation.default_model_options(generation_profile,model.get('default'))
+            if default_options:
+                body.setdefault('model_options',{}).update(default_options)
             body['system_message'] += rea_mode.context(payload.text,attachments)
             body['system_message'] += native_windows_chat.context(DATA,u['id'],sid,payload.text)
             import web_image_lookup
@@ -1082,6 +1087,12 @@ async def chat(sid: str, payload: Chat, request: Request):
             artifacts=powerpoint_templates.final_artifacts(artifacts,payload.text)
             final=clean_attachment_markers(final,artifacts)
             bind_image_reference(effective_native, u['id'], artifacts)
+            import completion_text
+            try:
+                final=completion_text.require_output(final,artifacts,reply_language,
+                    expected_artifact=inline_code.primary_object(payload.text) in ('image','document'))
+            except completion_text.MissingResponse as error:
+                raise HTTPException(502,str(error)) from error
             final=await reply_language_guard.enforce(final,reply_language)
             stats['reply_language']=reply_language
             stats['seconds'] = round(time.monotonic() - start, 1)

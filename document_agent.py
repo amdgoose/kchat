@@ -219,6 +219,9 @@ async def create(args,native):
     key=request_key(args,u);title=args.get('title','')
     if not isinstance(title,str) or len(title)>160 or re.search(r'<[^>]+>',title):raise ValueError('Titre Documents invalide.')
     content=source_content(args,u)
+    if kind=='xlsx':
+        from document_requests import spreadsheet_source
+        content=spreadsheet_source(content)
     import document_media
     prepared,media,document_style=await asyncio.to_thread(document_media.prepare,u,content) if kind=='pdf' else (content,[],'report')
     blocks=renderer.parse_source(prepared)

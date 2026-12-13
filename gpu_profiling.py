@@ -25,6 +25,14 @@ def atomic(path,value):
 
 def read_json(path):return json.loads(path.read_text(encoding='utf-8'))
 
+def installation_ready(cache):
+    cache=Path(cache)
+    if not (cache/'ready.json').is_file() or (cache/'unsafe.json').exists() or (cache/'maintenance.json').exists():return False
+    try:
+        expected=read_json(cache/'ready.json').get('engine_config_sha256')
+        return not expected or expected==hashlib.sha256(Path('/home/arnaud/HERMES/tools/perf/production-engine.json').read_bytes()).hexdigest()
+    except (OSError,ValueError):return False
+
 def csv_rows(path):
     with path.open(encoding='utf-8',newline='') as stream:
         yield from csv.DictReader(stream)
@@ -156,7 +164,6 @@ class Manager:
                         atomic(self.cache/'unsafe.json',{'job':j['id'],'reason':'Web restarted during attachment','at':time.time()})
                     j.update(state='interrupted',message='Le service a redémarré ; réarmer manuellement après la restauration éventuelle.',finished=time.time());atomic(path,j)
             except (OSError,ValueError):pass
-        self.cleanup()
         marker=self.cache/'maintenance.json'
         if marker.is_file():
             try:
@@ -166,13 +173,6 @@ class Manager:
                         subprocess.run(['systemctl','--user','start','--no-block','kchat-profiler-recover@'+identity+'.service'],check=True,capture_output=True,timeout=10)
                     else:marker.unlink()
             except (OSError,ValueError,subprocess.SubprocessError):pass
-        threading.Thread(target=self.retention,daemon=True,name='kchat-profiler-retention').start()
-    def retention(self):
-        while True:
-            time.sleep(3600)
-            try:
-                with self.guard:self.cleanup()
-            except (OSError,ValueError):pass
     def authorize(self,request):
         u=self.a.user(request)
         if u.get('email','').strip().lower() not in EMAILS:raise HTTPException(403,'Profilage réservé aux comptes autorisés.')
@@ -181,14 +181,14 @@ class Manager:
     def capabilities(self,r):
         u=self.a.user(r);allowed=u.get('email','').strip().lower() in EMAILS
         if not allowed:return {'allowed':False}
-        return {'allowed':True,'enabled':False,'ready':(self.cache/'ready.json').is_file() and not (self.cache/'unsafe.json').exists() and not (self.cache/'maintenance.json').exists(),'durations':[3,5,10],'lease_ttl':300,'retention_days':7,'versions':read_json(self.cache/'ready.json') if (self.cache/'ready.json').is_file() else {},'common_capture':False,'roofline_maintenance':True,'active_responses':len(self.a.running)}
+        return {'allowed':True,'enabled':False,'ready':installation_ready(self.cache),'durations':[3,5,10],'lease_ttl':300,'retention_days':None,'retention_policy':'until_user_deletion','versions':read_json(self.cache/'ready.json') if (self.cache/'ready.json').is_file() else {},'common_capture':False,'roofline_maintenance':True,'active_responses':len(self.a.running)}
     def enable(self,r,p):
         self.authorize(r);key=self.key(r)
         with self.guard:
             self.leases={k:v for k,v in self.leases.items() if v[1]>time.time()}
             self.leases.pop(key,None)
             if not p.enabled:return {'enabled':False}
-            if not (self.cache/'ready.json').is_file() or (self.cache/'unsafe.json').exists() or (self.cache/'maintenance.json').exists():raise HTTPException(409,'Installation ou détachement à vérifier.')
+            if not installation_ready(self.cache):raise HTTPException(409,'Installation ou détachement à vérifier.')
             token=secrets.token_urlsafe(32);self.leases[key]=(token,time.time()+300)
             return {'enabled':True,'lease':token,'expires':time.time()+300}
     def job(self,identity,owner):
@@ -207,13 +207,13 @@ class Manager:
                 j=read_json(path)
                 if j.get('owner')==u['id']:jobs.append(self.public(j))
             except (OSError,ValueError):pass
-        return {'jobs':sorted(jobs,key=lambda x:x['created'],reverse=True)[:20]}
+        return {'jobs':sorted(jobs,key=lambda x:x['created'],reverse=True)}
     def start(self,r,p):
         u=self.authorize(r)
         if p.mode=='trace' and (self.cache/'ready.json').is_file() and not read_json(self.cache/'ready.json').get('trace_ready',True):raise HTTPException(409,'Validation de l’attachement live encore en cours.')
         if p.mode=='roofline' and not p.maintenance:raise HTTPException(422,'Le bouton roofline doit autoriser la maintenance automatique.')
         if p.session:self.a.owned_session(p.session,u['id'])
-        if not (self.cache/'ready.json').is_file() or (self.cache/'unsafe.json').exists() or (self.cache/'maintenance.json').exists():raise HTTPException(409,'Profilage indisponible.')
+        if not installation_ready(self.cache):raise HTTPException(409,'Profilage indisponible.')
         with self.guard:
             entry=self.leases.get(self.key(r))
             if not entry or entry[1]<time.time() or not secrets.compare_digest(entry[0],p.lease):raise HTTPException(403,'Réactiver le profilage pour cette capture.')
@@ -222,7 +222,6 @@ class Manager:
             except BlockingIOError:lock.close();raise HTTPException(409,'Une capture est déjà en cours sur le moteur.')
             try:
                 if any(read_json(f).get('state') not in TERMINAL for f in self.root.glob('*/job.json')):raise HTTPException(409,'Une capture est déjà en cours.')
-                self.cleanup()
                 if sum(f.stat().st_size for f in self.root.rglob('*') if f.is_file())>MAX_BYTES:raise HTTPException(507,'Supprimer des rapports avant une nouvelle capture (512 Mio).')
                 identity=uuid.uuid4().hex;directory=self.root/identity;directory.mkdir(mode=0o700)
                 j=dict(id=identity,owner=u['id'],session=p.session,created=time.time(),state='armed',mode=p.mode,seconds=p.seconds,maintenance=p.maintenance,message='En attente d’une génération de ce compte (60 s maximum).')
@@ -230,10 +229,6 @@ class Manager:
                 threading.Thread(target=self.worker,args=(j,event,lock),daemon=True,name='kchat-gpu-profiler').start()
             except BaseException:lock.close();raise
         return self.public(j)
-    def cleanup(self):
-        for p in self.root.glob('*/job.json'):
-            j=read_json(p)
-            if j.get('state') in TERMINAL and j.get('created',0)<time.time()-7*86400:shutil.rmtree(p.parent)
     def active_own(self,j):
         for sid in list(self.a.running):
             if j['session'] and sid!=j['session']:continue

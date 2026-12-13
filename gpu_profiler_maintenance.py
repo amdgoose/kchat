@@ -6,7 +6,7 @@ import concurrent.futures,csv,fcntl,hashlib,json,os,re,signal,subprocess,sys,tim
 from pathlib import Path
 import httpx,yaml
 from gpu_profiling import CACHE,CONTAINER,EMAILS,atomic,read_json,analyze,markdown,archive_capture
-from gpu_profiler_runtime import PREFIX,engine_metrics,workers
+from gpu_profiler_runtime import collector_prefix,runtime_profile,engine_metrics,workers
 APP=Path(__file__).parent
 SERVICE='hermes-qwen36-vllm.service'
 CONFIG=Path('/home/arnaud/HERMES/tools/perf/production-engine.json')
@@ -56,7 +56,7 @@ def restore(identity):
 
 def request(tokens):
  cfg=yaml.safe_load(Path('/home/arnaud/HERMES/.hermes-web/profiles/kchat/config.yaml').read_text())['model']
- start=time.time();response=httpx.post('http://127.0.0.1:8009/v1/completions',headers={'Authorization':'Bearer '+cfg['api_key']},json={'model':'qwen3.6-35b-a3b','prompt':PROMPT,'max_tokens':tokens,'ignore_eos':True,'temperature':0,'seed':123},timeout=90,trust_env=False);response.raise_for_status()
+ start=time.time();response=httpx.post('http://127.0.0.1:8009/v1/completions',headers={'Authorization':'Bearer '+cfg['api_key']},json={'model':cfg['default'],'prompt':PROMPT,'max_tokens':tokens,'ignore_eos':True,'temperature':0,'seed':123},timeout=90,trust_env=False);response.raise_for_status()
  return {'started':start,'finished':time.time(),'usage':response.json()['usage'],'seed':123,'temperature':0,'prompt_sha256':hashlib.sha256(PROMPT.encode()).hexdigest()}
 
 def benchmark_peaks(root):
@@ -92,7 +92,7 @@ def pass_capture(root,index,seconds,counters):
  output=root/f'pass-{index}';output.mkdir(mode=0o700);jobs=[]
  for rank,w in enumerate(ranks):
   local=output/f'worker-{rank}';(local/'raw').mkdir(parents=True,mode=0o700);remote='/cache/kchat-profiler/jobs/'+root.name+'/'+str(local.relative_to(root))+'/raw'
-  args=PREFIX[:-2]+['/cache/kchat-profiler/sdk-next/bin/rocprofv3','--pid',str(w['pid']),'--attach-duration-msec',str(seconds*1000),'--attach-children=false','--attach-sync-output','--kernel-trace','--hip-trace','--kernel-exclude-regex','nccl|rccl|NCCL|RCCL','--pmc',*counters,'--output-format','csv','-d',remote,'-o','profile']
+  args=collector_prefix()+[runtime_profile()['rocprof_binary'],'--pid',str(w['pid']),'--attach-duration-msec',str(seconds*1000),'--attach-children=false','--attach-sync-output','--kernel-trace','--hip-trace','--kernel-exclude-regex','nccl|rccl|NCCL|RCCL','--pmc',*counters,'--output-format','csv','-d',remote,'-o','profile']
   log=(local/'collector.log').open('w');process=subprocess.Popen(args,stdout=log,stderr=log,stdin=subprocess.DEVNULL);jobs.append((w,local,process,log))
  try:
   until=time.monotonic()+180;attached={}
@@ -129,7 +129,7 @@ def run(identity):
  lock=(CACHE/'capture.lock').open('a+')
  fcntl.flock(lock,fcntl.LOCK_EX)
  atomic(CACHE/'maintenance.json',{'job':identity,'started':time.time(),'expires':time.time()+3000,'engine_touched':False})
- config_hash=hashlib.sha256(CONFIG.read_bytes()).hexdigest();plan=read_json(APP/'profiling/roofline-gfx90a.json');atomic(root/'plan.json',plan)
+ profile=runtime_profile();config_hash=hashlib.sha256(CONFIG.read_bytes()).hexdigest();plan=read_json(APP/'profiling/roofline-gfx90a.json');atomic(root/'plan.json',plan)
  status='failed';message='La procédure n’a pas abouti.';error=None
  try:
   update(root,state='maintenance',message='Attente de repos du moteur avant la maintenance automatique.')
@@ -152,7 +152,7 @@ def run(identity):
     subprocess.run([COMPUTE_PY,str(APP/'gpu_profiler_native_analyze.py'),'analyze','-p',str(path),'-b','4','--gpu-id',str(rank),'--output-format','txt','--output-name','compute-analysis','-R','BF16','FP16','FP32','FP64','I8'],cwd=path,stdout=log,stderr=log,check=True,timeout=120)
   full=read_json(root/'full-counters.json');report=analyze(root/'pass-0');report['full_roofline']=full
   complete=full['complete'] and all(p['sample']['usage']['completion_tokens']==8 and p['sample']['inside_capture_window'] and p['sample']['uncontended'] for p in receipts)
-  meta={'model':'Qwen3.6-35B-A3B · BF16 · TP2 · MI210 GPUs 0/1','seconds':job['seconds'],'passes':3,'complete':complete,'started':job['created'],'finished':time.time(),'pass_receipts':receipts,'shared_engine':True,'sample':'Controlled replay of the same request after warm-up; prefill plus 8 generated tokens, seed 123; cache reuse is not assumed; live user admission paused.'}
+  meta={**{k:profile[k] for k in ('model_id','model','engine','rocprofv3')},'compute_profiler':'3.4.0','seconds':job['seconds'],'passes':3,'complete':complete,'started':job['created'],'finished':time.time(),'pass_receipts':receipts,'shared_engine':True,'sample':'Controlled replay of the same request after warm-up; prefill plus 8 generated tokens, seed 123; cache reuse is not assumed; live user admission paused.'}
   atomic(root/'capture.json',meta);report['capture']=meta;report['job']={k:v for k,v in job.items() if k not in ('owner','session')}
   report['limits']=['Roofline complet standard Compute Profiler gfx90a : trois passes de compteurs, sur une génération contrôlée du même modèle et moteur, préfill et décodage inclus. Ce résultat ne représente pas automatiquement toutes les conversations.','Les passes rejouent le même prompt, le même seed et 8 tokens de sortie après échauffement. La réutilisation du cache de préfixe n’est pas supposée ; les compteurs couvrent le préfill et le décodage. Jointure native par nom de noyau, grille et occurrence ; toute différence de cardinalité est signalée comme résultat partiel.','Temps instrumentés et moyennés entre passes : la collecte peut sérialiser les noyaux. Les plafonds HBM/L2/L1/LDS et calcul sont réellement mesurés avec le microbenchmark AMD, séparément par GPU.','Les compteurs des collectifs NCCL/RCCL sont exclus pour éviter un interblocage en TP2. Leurs noyaux restent dans les traces ; aucune intensité arithmétique ne leur est attribuée.','Couverture arithmétique : VALU FP16/FP32/FP64 ; MFMA BF16/FP16/FP32/FP64 et INT8. Ce roofline n’est pas une collecte de tous les centaines de compteurs GPU, ni un profilage PC/thread-trace.','Une opération non couverte ou une donnée absente n’est jamais présentée comme zéro mesuré. Les résultats par GPU ne sont pas additionnés pour les comparer au plafond d’un seul GPU.']
   from gpu_profiler_charts import roofline_svg

@@ -5,6 +5,8 @@ hermes_home = "/home/kchat/.hermes"
 hermes_repo = "/home/kchat/hermes-agent"
 python = "/home/kchat/hermes-agent/.venv/bin/python"
 admin_user = "admin"
+# Explicit target accounts allowed to profile; empty disables access by default.
+profiler_emails = []
 chat_origin = "https://chat.example.com"
 admin_origin = "https://hermes.example.com"
 sites_origin = "https://sites.example.com"

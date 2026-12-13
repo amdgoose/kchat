@@ -54,3 +54,20 @@ def profile(text,*,inline_source=False,greeting=False,document_formats=()):
     if re.search(r'\b(combien|liste|compte|nombre)\b.{0,45}\b(utilisateur\w*|inscrit\w*|compte\w*)\b',value):
         return 'direct'
     return None
+
+
+def default_model_options(generation_profile, model_name):
+    """Use Qwen4's trained fast reasoning for all ordinary thinking turns.
+
+    Direct tasks keep thinking off explicitly. A generous safety budget bounds
+    runaway reflection without the rejected 2048-token forced cutoff. Visible
+    output capacity and access to tools are independent and remain unchanged.
+    """
+    name = str(model_name or '').lower().rsplit('/', 1)[-1]
+    if name != 'qwen4-35b-a3b':
+        return {}
+    if generation_profile == 'direct':
+        return {'reasoning_effort': 'none'}
+    if generation_profile in (None, 'precise'):
+        return {'reasoning_effort': 'low', 'thinking_token_budget': 8192}
+    return {}

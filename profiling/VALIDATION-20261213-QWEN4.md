@@ -1,0 +1,11 @@
+# Qwen4 profiling validation — 2026-12-13
+
+Validated runtime: vLLM 0.35.0rc1.dev597+g2ef14f90f · ROCm 10.1.0, image `vllm/vllm-openai-rocm@sha256:2cffe55386c86a93924b65bb33eb200019f336e62b300db4b3a35ce49343be48`. Main model remains Qwen4-35B-A3B BF16 / TP2, GPUs 0/1, context 131072. Images/video services were not changed.
+
+Qwen4 uses its image-native rocprofiler-sdk 1.4.1 · image-native 7da43026e4f2 · register 0.7.0 + scoped Kineto deferral. The old private 1.5.2 collector requires a newer libstdc++ than the Qwen4 base image supplies; it is deliberately not mixed into this runtime. Only the existing scoped register 0.7.0 Kineto deferral is preloaded. HSA startup resolves ROCM_PATH for both wheel-packaged and /opt/rocm layouts. The current native SDK is selected and checked on each worker.
+
+Hardware proof: trace `f8070ff6d83347cdb534bbb804f9165d` captured 217440 GPU dispatches across both TP workers and detached successfully without replacing them. Roofline `07e5404f31ca48e0ac3cf3df080c11e3` collected all three native gfx90a counter passes on both GPUs, joined every occurrence, ran native Compute Profiler analysis, exported the charts and restored the unchanged normal engine configuration. See the report for scope: instrumented replay, 8 output tokens, BF16/FP16/FP32/FP64/INT8, HBM/L2/L1/LDS. NCCL/RCCL dispatch counters are excluded to avoid serializing dependent collectives; they remain visible in trace timelines. Fresh empirical peak references use the isolated original Compute Profiler benchmark image.
+
+Numeric check: 8 measured 512×512 BF16 GEMMs, exactly 268435456 operations per call, all three passes matched. Twenty-two access-control, restoration, export and compatibility tests passed. Baseline decoding without an active capture: 85.46 → 84.57 tokens/s (-1.04%), median of two warm repetitions with 256 output tokens; the synthetic outputs have the same SHA256 before/after. This small sample does not establish a general performance or quality score.
+
+Controls remain off by default, restricted server-side to the original three accounts. The ready manifest is tied to the validated engine configuration hash; changing it disables capture until validation is updated. Existing Qwen3.6 pinned runtime support is retained. Reports correctly identify the actual model and tools.

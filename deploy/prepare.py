@@ -18,7 +18,10 @@ REQUIRED={'root','hermes_home','hermes_repo','python','admin_user','chat_origin'
 
 
 def validate(c):
-    if set(c)!=REQUIRED:raise ValueError('Configuration keys missing or unknown: '+str(REQUIRED.symmetric_difference(c)))
+    missing=REQUIRED-set(c);unknown=set(c)-REQUIRED-{'profiler_emails'}
+    if missing or unknown:raise ValueError('Configuration keys missing or unknown: '+str(missing|unknown))
+    emails=c.setdefault('profiler_emails',[])
+    if not isinstance(emails,list) or len(emails)>20 or any(not isinstance(value,str) or not re.fullmatch(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}',value) for value in emails):raise ValueError('Invalid profiler email allowlist')
     for key in ('root','hermes_home','hermes_repo','python'):
         value=c[key]
         if not isinstance(value,str) or not re.fullmatch(r'/[A-Za-z0-9_./-]+',value) or '..' in Path(value).parts or value=='/':raise ValueError('Invalid absolute path: '+key)
@@ -75,6 +78,10 @@ def render(text,c):
     text=text.replace("str(ADMIN / 'profiles/public/.env')",repr(root+'/mail.env'))
     text=text.replace("session.user_id!='arnaud'","session.user_id!="+repr(c['admin_user']))
     text=text.replace('réservée au compte Hermes arnaud.','réservée au compte administrateur Hermes.')
+    # A fresh installation must not retain the reference server's account
+    # allowlist. Profiling stays unavailable until target accounts are chosen.
+    text=re.sub(r'(?m)^EMAILS=frozenset\([^\n]*\)\r?$',
+                'EMAILS=frozenset('+repr(tuple(c.get('profiler_emails',[])))+')',text)
     return text
 
 

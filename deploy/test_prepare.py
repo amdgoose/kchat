@@ -26,6 +26,7 @@ class PrepareTests(unittest.TestCase):
             self.assertIn('127.0.0.1:19120',admin)
             self.assertIn('/opt/tenantchat/mail.env',(target/'app/app.py').read_text())
             self.assertTrue((target/'app/integrations/media_context.py').is_file())
+            self.assertIn('EMAILS=frozenset(())',(target/'app/gpu_profiling.py').read_text())
             self.assertIn('--port 19121',(target/'kchat-tools.service').read_text())
             self.assertIn('Content-Security-Policy',(target/'nginx.conf').read_text())
             with self.assertRaises(ValueError):prepare.prepare(c,target)
@@ -33,6 +34,16 @@ class PrepareTests(unittest.TestCase):
     def test_rejects_unsafe_configuration(self):
         for key,value in [('root','/'),('python','/path with spaces/python'),('admin_user',"x' or True"),('chat_origin','http://unsafe.test'),('image_url','http://10.0.0.1:8000/generate'),('web_port',80)]:
             with self.subTest(key=key),self.assertRaises(ValueError):prepare.validate({**self.config(),key:value})
+
+    def test_profiling_allowlist_is_explicit_and_backward_compatible(self):
+        c=self.config();c.pop('profiler_emails',None)
+        self.assertEqual(prepare.validate(c)['profiler_emails'],[])
+        c['profiler_emails']=['owner@example.invalid']
+        rendered=prepare.render("EMAILS=frozenset(('original@example.invalid',))\n",c)
+        self.assertIn("EMAILS=frozenset(('owner@example.invalid',))",rendered)
+        self.assertNotIn('original@example.invalid',rendered)
+        for value in ['all', ['invalid'], ["x'@example.invalid"], ['a@example.invalid']*21]:
+            with self.subTest(value=value),self.assertRaises(ValueError):prepare.validate({**c,'profiler_emails':value})
 
 
 if __name__=='__main__':unittest.main()

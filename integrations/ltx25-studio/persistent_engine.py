@@ -11,14 +11,18 @@ import uuid
 
 
 class EngineJob:
-    def __init__(self, worker, request_id):
+    def __init__(self, worker, request_id, cancel_path):
         self.worker = worker
         self.pid = worker.pid
         self.request_id = request_id
+        self.cancel_path=Path(cancel_path)
         self.done = threading.Event()
         self.returncode = None
         self.result = None
         self.started = time.monotonic()
+
+    def cancel(self):
+        self.cancel_path.touch(mode=0o600)
 
     def poll(self):
         if self.done.is_set():
@@ -48,7 +52,7 @@ class PersistentEngine:
         with self.lock:
             if self.job is not None and self.job.poll() is None:
                 raise RuntimeError('LTX worker is busy')
-            if self.job is not None and self.job.returncode != 0:
+            if self.job is not None and self.job.returncode != 0 and not (self.job.result or {}).get('worker_reusable'):
                 self.close_worker()
             if self.worker is None or self.worker.poll() is not None:
                 if self.worker is not None:
@@ -60,9 +64,11 @@ class PersistentEngine:
                         [cmd[0], '-u', str(self.root/'persistent_worker.py')],
                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=boot_log,
                         text=True, bufsize=1, cwd=self.root, env=env, start_new_session=True)
-            job = self.job = EngineJob(self.worker, uuid.uuid4().hex)
+            request_id=uuid.uuid4().hex
+            cancel_root=self.root/'runtime-cancel';cancel_root.mkdir(mode=0o700,exist_ok=True)
+            job = self.job = EngineJob(self.worker,request_id,cancel_root/request_id)
             try:
-                self.worker.stdin.write(json.dumps({'id':job.request_id, 'argv':cmd[3:], 'log':str(log)})+'\n')
+                self.worker.stdin.write(json.dumps({'id':job.request_id, 'argv':cmd[3:], 'log':str(log),'cancel_path':str(job.cancel_path)})+'\n')
                 self.worker.stdin.flush()
             except (BrokenPipeError, OSError):
                 self.close_worker()
@@ -81,7 +87,8 @@ class PersistentEngine:
         except Exception:
             job.returncode = 1
         finally:
-            if job.returncode != 0 and job.worker.poll() is None:
+            job.cancel_path.unlink(missing_ok=True)
+            if job.returncode != 0 and not (job.result or {}).get('worker_reusable') and job.worker.poll() is None:
                 try:
                     os.killpg(job.pid, signal.SIGTERM)
                 except ProcessLookupError:

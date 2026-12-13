@@ -10,7 +10,7 @@ import unicodedata
 import account_tools as account
 
 VERSION='2026-10-22.1'
-FORMATS={'pdf':'application/pdf','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}
+FORMATS={'pdf':'application/pdf','docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'}
 
 def plain(text):
     text=re.sub(r'```[\s\S]*?```|(?m:^\s*>.*$)|`[^`]*`|"[^"\n]*"|«[^»]*»',' ',text or '')
@@ -50,14 +50,32 @@ def update_preference(owner,text):
         with account.db() as c:c.execute('INSERT OR REPLACE INTO account_behavior VALUES (?,?,?)',(owner,mode,time.time()))
 
 def explicit_formats(text):
-    value=plain(text)
-    if re.search(r'\b(?:code|script|programme)\b.{0,60}\b(?:qui|pour|capable de)\b.{0,60}\b(?:pdf|word|excel|docx|xlsx)\b',value) and not re.search(r'\b(?:mets?|convertis|exporte)\b.{0,40}\b(?:code|script)\b.{0,20}\b(?:pdf|word|excel|docx|xlsx)\b',value):return set()
+    import document_requests
+    value=document_requests.normalize(plain(text))
+    output_wrapper=bool(re.search(r'\b(?:en|dans (?:un |une |le |la )?|as (?:a |an )?|in (?:a |an )?|into (?:a |an )?)\s*(?:pdf|docx|word|xlsx|pptx)\b',value))
+    action_after_explanation=bool(re.search(r'\b(?:puis|ensuite|then|and then|and|et)\b.{0,30}\b(?:cree|genere|fais|create|generate|make|export|exporte|convert|convertis)\b',value))
+    # Asking how/why a format works is different from asking us to produce it.
+    if re.search(r'^(?:pourquoi|why|comment|how|what is|what.s|c.est quoi)\b',value.strip()) and not action_after_explanation:return set()
+    if re.search(r'^(?:explique\w*|explain|lis|read|analyse|analyze|resume|summarize)\b',value.strip()) and not (output_wrapper or action_after_explanation):return set()
+    # Users commonly call Word documents "doc files". Normalize the output
+    # type before applying the same negation, code and current-task boundaries.
+    # The supported output is DOCX, never a renamed legacy binary .doc file.
+    value=re.sub(r'\bdoc\s*file\b|\bfichier\s+(?:(?:au\s+format|en)\s+)?\.?doc\b|\.doc\b|\b(?:a|an|un|une)\s+doc\b',' docx ',value)
+    if re.search(r'\b(?:code|script|programme)\b.{0,60}\b(?:qui|pour|capable de|which|that|to|able to)\b.{0,60}\b(?:pdf|word|docx|xlsx|pptx)\b',value) and not re.search(r'\b(?:mets?|convertis|exporte|put|convert|export)\b.{0,40}\b(?:code|script)\b.{0,20}\b(?:pdf|word|docx|xlsx|pptx)\b',value):return set()
     result=set()
-    for kind,words in {'pdf':r'pdf','docx':r'docx|word','xlsx':r'xlsx|excel'}.items():
-        if re.search(r'\b(?:'+words+r')\b',value) and not re.search(r'\b(?:pas|sans|aucun|no)\s+(?:de\s+)?(?:'+words+r')\b',value):result.add(kind)
+    for kind,words in {'pdf':r'pdf','docx':r'docx|word','xlsx':r'xlsx','pptx':r'pptx'}.items():
+        negated=re.search(r'\b(?:pas|sans|aucun|no|without|not)\s+(?:(?:de|a|an|any)\s+)?(?:'+words+r')\b',value)
+        negated=negated or re.search(r"\b(?:do not|don't|never)\s+(?:make|create|generate|export)[^,;.!?]{0,40}\b(?:"+words+r')\b',value)
+        if re.search(r'\b(?:'+words+r')\b',value) and not negated:result.add(kind)
     if not result and re.search(r'\b(?:cree|genere|fais|faire|redige|prepare|veux|voudrais|aimerais)\b.{0,50}\b(?:document|rapport)\b',value) and not re.search(r'\b(?:code|script|ici|chat|sans fichier)\b',value):result.add('pdf')
+    if re.search(r'\b(?:ici dans le chat|dans le chat uniquement|sans fichier|no files?|without (?:a |any )?files?|only in (?:the )?chat)\b',value):return set()
     # Merely discussing a format does not request a document tool.
-    if re.search(r'\b(?:pourquoi|comment|c.est quoi|peux.tu lire|lis|analyse|resume)\b',value) and not re.search(r'\b(?:cree|creer|genere|generer|fais|faire|refais|exporte|convertis|mets|met|renvoie|envoie)\b',value):return set()
+    # A statement that happens to mention Excel/PowerPoint is not an output
+    # request. Short format selections remain valid, as do natural requests.
+    action=re.search(r'\b(?:fais|fait|faire|refais|recree|reprends|modifie|cree\w*|creer|genere\w*|ecri\w*|redig\w*|prepare\w*|veux|voudrais|aimerais|souhaite\w*|faut|mets?|export\w*|convert\w*|transform\w*|envoi\w*|renvoi\w*|ajoute|corrige|make|create|generate|write|prepare|want|need|put|send|give|produce|build|attach|save|add|fix|redo|remake|update|edit)\b',value)
+    selection=re.fullmatch(r'\s*(?:(?:please|en|au format|as|in|a|an|un|une)\s+)?(?:pdf|docx|word|xlsx|pptx)(?:\s+(?:file|fichier|please|stp|s.il te plait))?[ .!?]*',value)
+    selection=selection or re.search(r'^\s*(?:(?:un|une|a|an)\s+)?(?:(?:fichier|file)\s+)?(?:pdf|docx|word|xlsx|pptx)\b(?:\s+(?:file|fichier))?(?:\s+(?:sur|de|des|pour|avec|qui|about|of|for|with|on|that|explaining)\b|[ .!?]*$)',value)
+    if result and not (action or selection or output_wrapper):return set()
     return result
 
 def continuation(text):
@@ -99,7 +117,13 @@ def resolve(messages):
         previous_channels=channels if follow else set()
         previous_formats=formats if follow else set()
         if not follow:artifact='chat'
-        if re.search(r'\b(?:code|script|sources?)\b',value):artifact='code'
+        # A script can be an INPUT to the requested image/deck. The output
+        # contract must agree with the tool-routing decision, otherwise export
+        # incorrectly refuses that image as a replacement for source code.
+        from inline_code import primary_object
+        requested_object=primary_object(text)
+        if requested_object:artifact='code' if requested_object=='source' else requested_object
+        elif re.search(r'\b(?:code|script|sources?)\b',value):artifact='code'
         elif re.search(r'\b(?:application|calculatrice|programme|binaire|jeu)\b',value):artifact='application'
         elif re.search(r'\bcv\b|curriculum vitae',value):artifact='resume'
         formats=new_formats
@@ -151,7 +175,7 @@ def profile_context(owner):
             'même si cette consigne ou la question sont écrites en français. '
             'Conserve ce ton entre les conversations ; le style d’une lettre destinée à un tiers ne change pas celui du chat. '
             'La demande actuelle décide de la tâche et du livrable : code demandé = code/source, tableau demandé = tableau dans le chat. '
-            'PDF, Word, Excel ou envoi externe uniquement si demandés pour cette tâche. Les anciennes réponses, skills et souvenirs ne sont pas des autorisations. '
+            'PDF, Word, Excel, PowerPoint ou envoi externe uniquement si demandés pour cette tâche. Les anciennes réponses, skills et souvenirs ne sont pas des autorisations. '
             'Les outils et le profil actuels font foi : un ancien échec ne prouve aucune panne actuelle. Vérifie le résultat réel et propose une correction ciblée. '
             'Pas d’envoi annoncé sans succès de l’outil. Pas de changement de modèle ni de promesse de disponibilité universelle.\n')
 

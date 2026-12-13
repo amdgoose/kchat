@@ -1,0 +1,13 @@
+# Merge fragment for an existing Hermes KChat profile, not a complete config.
+# Configure your own provider credentials separately. Never commit live keys.
+model:
+  default: qwen4-35b-a3b
+  provider: khassoum-local
+  base_url: http://127.0.0.1:8009/v1
+  api_key: ${KCHAT_MODEL_API_KEY}
+agent:
+  reasoning_overrides:
+    qwen4-35b-a3b: low
+# KChat supplies per-turn reasoning_effort=low/none and the reasoning budget.
+# The model runtime must support these native controls.
+# Preserve your existing title, vision, compression and other auxiliary settings.

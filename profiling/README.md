@@ -11,7 +11,13 @@ Images/video on GPUs 2/3 are outside this workflow. There is no model download, 
 
 ## Runtime dependencies and reproducibility
 
-The KChat server uses its existing pinned vLLM container image ending in `749f6f3f944f12af49966ac523c1f8573e4b229594b541954bd5f879b4496b1f`, Torch 2.13 and HIP 7.2.3. Tools are kept outside the production Python environment:
+The active Qwen4 runtime is pinned to image `vllm/vllm-openai-rocm@sha256:2cffe55386c86a93924b65bb33eb200019f336e62b300db4b3a35ce49343be48`, vLLM 0.35.0rc1.dev597+g2ef14f90f, Python 3.14 and ROCm 10.1.0. It uses its native rocprofv3/SDK 1.4.1 (7da43026e4f2), plus the existing scoped register 0.7.0 Kineto deferral. It does **not** load the old private SDK 1.5.2 collector: that collector requires a newer libstdc++ than the Qwen4 image supplies. Runtime selection is strict by pinned image, primary model alias, BF16 format, TP2 and the actual worker SDK library.
+
+The legacy Qwen3.6 pinned image ending in `749f6f3f944f12af49966ac523c1f8573e4b229594b541954bd5f879b4496b1f`, Torch 2.13 and HIP 7.2.3 remains supported with the older private SDK setup below. Compute Profiler's native offline analysis and empirical peak microbenchmark stay isolated in their original tool environments. Do not mix the legacy SDK path into the Qwen4 library search path. HSA startup resolves `ROCM_PATH` for the wheel layout and falls back to `/opt/rocm` for the legacy image.
+
+The ready manifest is tied to the validated engine configuration SHA256. A changed configuration disables new capture until revalidated. Controls stay off by default. See [Qwen4 hardware validation](VALIDATION-20261213-QWEN4.md) for trace, numeric counter, three-pass roofline, restoration and idle-overhead results.
+
+Legacy build details and the shared offline analysis environment:
 
 * ROCm Compute Profiler 3.4.0, installed under `/opt/rocm`; its Python dependencies run from `/home/arnaud/HERMES/.profilers/compute-7.2`, with **pandas==2.3.3**. Pandas 3 is incompatible with its native analyzer.
 * rocprofv3 / rocprofiler-sdk **1.5.2**, rocprofiler-register **0.7.0**, built from [ROCm/rocm-systems commit 427bfd460436bc6d0d0f3995ff62db73d340ab44](https://github.com/ROCm/rocm-systems/tree/427bfd460436bc6d0d0f3995ff62db73d340ab44), installed to the private cache prefix `kchat-profiler/sdk-next`. This is a pinned development revision, not the image's bundled SDK 1.3.2.
@@ -45,7 +51,7 @@ Rooflines separate BF16, FP16, FP32, FP64 and INT8 and use the measured per-GPU 
 
 RCCL/NCCL kernels remain in timelines but are excluded from dispatch counters to prevent serializing mutually dependent collectives. Use the simple search expression `nccl|rccl|NCCL|RCCL`: adding leading/trailing `.*` causes pathological matching on very long vLLM kernel names in this SDK revision. Full roofline means the complete standard three-pass roofline set, not every available GPU counter, thread trace or PC sampling.
 
-CSV exports and native analysis are stored in a CRC-verified ZIP, separate from private target-engine diagnostics. Reports expire after seven days; a 512 MiB admission limit prevents accumulating captures indefinitely. A failed or interrupted live attachment triggers a supervised normal-engine restart, and roofline maintenance has an independent ExecStopPost restoration path.
+CSV exports and native analysis are stored in a CRC-verified ZIP, separate from private target-engine diagnostics. Captures and reports, including verified raw ZIPs, are retained without expiration until their owner explicitly deletes them. All retained captures remain listed. The 512 MiB admission limit refuses new captures when full; it never evicts existing reports. A failed or interrupted live attachment triggers a supervised normal-engine restart, and roofline maintenance has an independent ExecStopPost restoration path.
 
 ## Interactive chart
 
