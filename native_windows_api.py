@@ -1,4 +1,5 @@
 """Authenticated browser APIs and outbound-only Windows worker protocol."""
+
 import asyncio
 import json
 from pathlib import Path
@@ -52,16 +53,27 @@ def register(host):
             raise HTTPException(422, str(error)) from None
 
     @app.get('/api/native-projects')
-    def projects(request: Request,include_archived:bool=False):
-        return {'projects': store().list(host.user(request)['id'],include_archived=include_archived)}
+    def projects(request: Request, include_archived: bool = False):
+        return {'projects': store().list(host.user(request)['id'], include_archived=include_archived)}
 
     @app.post('/api/sessions/{sid}/native-projects')
     async def create(sid: str, request: Request):
-        u = host.user(request); host.owned_session(sid, u['id'])
+        u = host.user(request)
+        host.owned_session(sid, u['id'])
         value = await body(request, 8 * 1024 * 1024)
         if set(value) - {'request', 'request_id', 'title', 'profile', 'files'}:
             raise HTTPException(422, 'Paramètres de projet inconnus.')
-        return translate(lambda: store().create(u['id'], sid, value.get('request', ''), value.get('request_id', ''), value.get('title', 'Application Windows'), profile=value.get('profile', 'wezterm-ssh'), files=value.get('files')))
+        return translate(
+            lambda: store().create(
+                u['id'],
+                sid,
+                value.get('request', ''),
+                value.get('request_id', ''),
+                value.get('title', 'Application Windows'),
+                profile=value.get('profile', 'wezterm-ssh'),
+                files=value.get('files'),
+            )
+        )
 
     @app.get('/api/native-projects/{project}')
     def status(project: str, request: Request):
@@ -69,13 +81,14 @@ def register(host):
 
     @app.post('/api/native-projects/{project}/{action}')
     async def action(project: str, action: str, request: Request):
-        owner = host.user(request)['id']; value = await body(request, 8 * 1024 * 1024)
+        owner = host.user(request)['id']
+        value = await body(request, 8 * 1024 * 1024)
         if action == 'files' and not value:
             return translate(lambda: {'files': store().files(owner, project)})
         if action == 'update' and set(value) == {'expected_revision', 'files'}:
             return translate(lambda: store().update(owner, project, value['expected_revision'], value['files']))
-        if action=='archive' and set(value)=={'archived'}:
-            return translate(lambda:store().archive(owner,project,value['archived']))
+        if action == 'archive' and set(value) == {'archived'}:
+            return translate(lambda: store().archive(owner, project, value['archived']))
         if action in ('build', 'resume', 'cancel') and not value:
             method = store().cancel if action == 'cancel' else store().build
             return translate(lambda: method(owner, project))
@@ -87,39 +100,53 @@ def register(host):
         return FileResponse(path, media_type='application/zip', filename='KChat-Windows-x64.zip')
 
     @app.post('/api/native-projects/{project}/builds/{build}/validation-failure')
-    async def validation_failure(project:str,build:str,request:Request):
-        owner=host.user(request)['id'];value=await body(request,36000)
-        if set(value)!={'artifact_sha256','report'}:raise HTTPException(422,'Empreinte et rapport d’échec requis.')
-        result=translate(lambda:store().validation_failure(owner,project,build,value['artifact_sha256'],value['report']))
-        translate(lambda:native_delivery.retract_failed(host.DATA,owner,project,build))
+    async def validation_failure(project: str, build: str, request: Request):
+        owner = host.user(request)['id']
+        value = await body(request, 36000)
+        if set(value) != {'artifact_sha256', 'report'}:
+            raise HTTPException(422, 'Empreinte et rapport d’échec requis.')
+        result = translate(
+            lambda: store().validation_failure(owner, project, build, value['artifact_sha256'], value['report'])
+        )
+        translate(lambda: native_delivery.retract_failed(host.DATA, owner, project, build))
         return result
 
     @app.post('/api/native-worker/claim')
     async def claim(request: Request):
-        identity = worker(request); value = await body(request, 16000)
+        identity = worker(request)
+        value = await body(request, 16000)
         return translate(lambda: {'job': store().claim(identity, value)})
 
     @app.post('/api/native-worker/heartbeat')
     async def heartbeat(request: Request):
-        identity = worker(request); value = await body(request, 100000)
-        translate(lambda: store().heartbeat(identity, value['build'], value['lease'],
-                  value.get('phase', ''), value.get('diagnostic', '')))
+        identity = worker(request)
+        value = await body(request, 100000)
+        translate(
+            lambda: store().heartbeat(
+                identity, value['build'], value['lease'], value.get('phase', ''), value.get('diagnostic', '')
+            )
+        )
         return {'ok': True}
 
     @app.post('/api/native-worker/finish')
     async def finish(request: Request):
-        identity = worker(request); value = await body(request, 120000)
+        identity = worker(request)
+        value = await body(request, 120000)
         if type(value.get('success')) is not bool or not isinstance(value.get('report'), dict):
             raise HTTPException(422, 'Résultat worker invalide.')
-        translate(lambda: store().finish(identity, value['build'], value['lease'], value['success'],
-                  value['report'], value.get('diagnostic', '')))
+        translate(
+            lambda: store().finish(
+                identity, value['build'], value['lease'], value['success'], value['report'], value.get('diagnostic', '')
+            )
+        )
         if value['success']:
             await asyncio.to_thread(native_delivery.finished, host.DATA, value['build'])
         return {'ok': True}
 
     @app.put('/api/native-worker/artifacts/{build}')
     async def upload(build: str, request: Request):
-        identity = worker(request); storage = store()
+        identity = worker(request)
+        storage = store()
         lease = request.headers.get('x-kchat-lease', '')
         # Check the lease before accepting a potentially large HTTP request.
         translate(lambda: storage.heartbeat(identity, build, lease, 'Réception du ZIP Windows'))
@@ -133,8 +160,15 @@ def register(host):
                         raise HTTPException(413, 'Archive limitée à 250 Mio.')
                     output.write(chunk)
             with temporary.open('rb') as source:
-                translate(lambda: storage.upload(identity, build, lease,
-                          iter(lambda: source.read(1024 * 1024), b''), request.headers.get('x-content-sha256', '')))
+                translate(
+                    lambda: storage.upload(
+                        identity,
+                        build,
+                        lease,
+                        iter(lambda: source.read(1024 * 1024), b''),
+                        request.headers.get('x-content-sha256', ''),
+                    )
+                )
         finally:
             temporary.unlink(missing_ok=True)
         return {'ok': True, 'size': size}

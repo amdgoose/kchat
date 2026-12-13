@@ -1,0 +1,22 @@
+# Tooling configuration only: KChat is deployed as a source tree
+# (see deploy/prepare.py), not installed as a Python package.
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = [
+    "legacy",                     # original installers kept verbatim for reference
+    "profiling",                  # hash-pinned GEMV/MoE packages and vLLM hooks
+    "patches",
+    "benchmarks",
+    "sandbox",                    # sources of the pinned private-tools image
+    "integrations/ltx25-studio",  # separate uv project for the video studio
+]
+
+[tool.ruff.format]
+# Keep existing quotes: deploy/prepare.py rewrites some source literals verbatim.
+quote-style = "preserve"
+
+[tool.ruff.lint]
+# Blocking errors only for now (syntax errors, undefined names).
+select = ["E9", "F63", "F7", "F82"]

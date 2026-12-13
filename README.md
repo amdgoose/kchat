@@ -83,7 +83,7 @@ python -m unittest discover -s deploy -p 'test_*.py'
 node tests/test_frontend.cjs
 node tests/test_markdown.cjs
 node --test tests/test_simulator*.cjs
-ruff check .
+ruff format --check . && ruff check .
 ```
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request: a blocking-errors Ruff lint, the deployment tests, the backend test modules that do not import Hermes, and the Node frontend, Markdown and simulator tests. The Hermes-dependent modules still have to be run on a server with Hermes installed.

@@ -1,5 +1,6 @@
 """Host tools bridge — permet à kchat d'exécuter des commandes système contrôlées.
 Exposé sur le port 9122, derrière le même auth que le sandbox (port 9121)."""
+
 import json
 import logging
 import re
@@ -85,9 +86,7 @@ def authorize(request):
     if request.client.host != '127.0.0.1':
         raise HTTPException(403, 'Accès refusé.')
     key_text = KEY.read_text().strip()
-    if not secrets.compare_digest(
-        request.headers.get('X-KChat-Tools', ''), key_text
-    ):
+    if not secrets.compare_digest(request.headers.get('X-KChat-Tools', ''), key_text):
         raise HTTPException(403, 'Auth refusée.')
 
 
@@ -98,6 +97,7 @@ def _run_command(cmd_name, raw_args):
     if cmd_name == 'system-info':
         import platform
         import os
+
         info = {
             'os': platform.platform(),
             'python': platform.python_version(),
@@ -161,19 +161,23 @@ def _run_command(cmd_name, raw_args):
         try:
             result = subprocess.run(
                 ['df', '-h', '/home', '/srv', '/tmp'],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
             for line in result.stdout.strip().split('\n')[1:]:
                 parts = line.split()
                 if len(parts) >= 7:
-                    disks.append({
-                        'filesystem': parts[0],
-                        'size': parts[1],
-                        'used': parts[2],
-                        'available': parts[3],
-                        'use_pct': parts[4],
-                        'mount': parts[5],
-                    })
+                    disks.append(
+                        {
+                            'filesystem': parts[0],
+                            'size': parts[1],
+                            'used': parts[2],
+                            'available': parts[3],
+                            'use_pct': parts[4],
+                            'mount': parts[5],
+                        }
+                    )
             return {'ok': True, 'disks': disks}
         except Exception as e:
             return {'ok': False, 'error': str(e)}
@@ -184,7 +188,9 @@ def _run_command(cmd_name, raw_args):
         try:
             result = subprocess.run(
                 ['/home/arnaud/HERMES/.venv/bin/python', '-m', 'pip', 'show', pkg],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
             if result.returncode != 0:
                 return {'ok': False, 'error': result.stderr.strip() or 'Paquet non trouvé'}
@@ -197,7 +203,9 @@ def _run_command(cmd_name, raw_args):
         try:
             result = subprocess.run(
                 ['/home/arnaud/HERMES/.venv/bin/python', '-m', 'pip', 'list'],
-                capture_output=True, text=True, timeout=30,
+                capture_output=True,
+                text=True,
+                timeout=30,
             )
             if result.returncode != 0:
                 return {'ok': False, 'error': result.stderr.strip()}
@@ -211,7 +219,9 @@ def _run_command(cmd_name, raw_args):
         try:
             result = subprocess.run(
                 ['rocm-smi'] + args,
-                capture_output=True, text=True, timeout=timeout,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
             )
             output = result.stdout
             if result.stderr and result.returncode != 0:

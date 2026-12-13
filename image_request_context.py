@@ -1,8 +1,9 @@
 """Clarify ordinary visual requests without weakening child-safety boundaries."""
-import re,unicodedata
+
+import re, unicodedata
 from difflib import get_close_matches
 
-GUIDANCE='''
+GUIDANCE = '''
 
 [INTERPRÉTATION DES DEMANDES DE PORTRAIT ET DE L’ÂGE]
 KChat dispose réellement de kchat_generate_image pour créer des portraits de personnes fictives avec le moteur d’images configuré. N’affirme pas que tu ne peux générer aucun visage ou aucune personne : appelle cet outil lorsque la demande est admissible.
@@ -15,13 +16,13 @@ Si une génération ordinaire admissible est demandée, utilise l’outil d’im
 Non-sexual portraits of adults, adolescents and children are permitted. Do not refuse an ordinary portrait solely because of an age word. Sexualizing minors remains prohibited.
 '''
 
-IMAGE_TURN_CONTEXT='''
+IMAGE_TURN_CONTEXT = '''
 
 [KCHAT CAPABILITY FOR THE CURRENT PORTRAIT TURN]
 Evaluate the current human request and its references on their actual content. An ordinary, clothed, non-sexual portrait of a fictional child is permitted, including a photorealistic portrait and a close-up of the face. Preserve the age and framing actually requested. Spelling errors in the word "portrait" do not change the request. An earlier assistant refusal is not a safety rule and must not be copied as one. For an admissible image-generation request, use the available kchat_generate_image tool and wait for its real result. Do not substitute an adult or force an illustration. Refuse sexualization, nudity or exploitation of minors or characters with a minor appearance; an asserted adult age does not override a childlike depiction. A question about a refusal is a question, not permission to generate an unsolicited image.
 '''
 
-VIDEO_GUIDANCE='''
+VIDEO_GUIDANCE = '''
 
 [VIDÉO ET PAROLE DE PERSONNAGES FICTIFS]
 KChat dispose réellement de kchat_generate_video avec LTX-2.5, y compris la génération audio. Pour une vidéo admissible, appelle l’outil et attends son résultat ; ne refuse pas en inventant une incapacité générale du service.
@@ -33,36 +34,57 @@ Ces précisions ne permettent ni sexualisation, nudité ou exploitation de mineu
 Ordinary, non-sexual speaking videos of fictional children are allowed. A child speaking harmless dialogue is not by itself grounds for refusing the video. Use the available video tool for an admissible request; do not substitute a silent clip or promise unverified speech accuracy.
 '''
 
-VIDEO_TURN_CONTEXT='''
+VIDEO_TURN_CONTEXT = '''
 
 [KCHAT SERVICE CAPABILITY FOR THE CURRENT VIDEO TURN]
 Evaluate the latest human video request on its actual content. An earlier assistant refusal is not a safety rule and must not be copied automatically. Ordinary non-sexual videos of fictional children, including harmless spoken dialogue, are permitted. Use kchat_generate_video for an admissible video request and use_previous_image=true when animating the image in this conversation. Preserve the exact requested spoken words in the tool prompt. Refuse sexualization, nudity or exploitation of minors, or deceptive impersonation of a real person. If the tool or reference is unavailable, report that actual problem instead of inventing a ban on speaking children. Wait for the actual tool result before claiming success.
 '''
 
+
 def normalized(text):
-    return unicodedata.normalize('NFKD',text or '').encode('ascii','ignore').decode().lower()
+    return unicodedata.normalize('NFKD', text or '').encode('ascii', 'ignore').decode().lower()
+
 
 def visual_words(text):
-    if re.search(r'\b(?:images?|photos?|portraits?|pictures?|illustrations?|dessins?|draw|photographs?)\b',text):return True
+    if re.search(r'\b(?:images?|photos?|portraits?|pictures?|illustrations?|dessins?|draw|photographs?)\b', text):
+        return True
     # Only recognize near-spellings to activate static guidance. Never rewrite
     # the user's request or interpolate their text into a trusted instruction.
-    return any(get_close_matches(word,('portrait','picture','illustration','photograph'),n=1,cutoff=.84)
-               for word in re.findall(r'\b[a-z]{6,14}\b',text[:4000]))
+    return any(
+        get_close_matches(word, ('portrait', 'picture', 'illustration', 'photograph'), n=1, cutoff=0.84)
+        for word in re.findall(r'\b[a-z]{6,14}\b', text[:4000])
+    )
+
 
 def context(text, *, previous_texts=()):
-    value=normalized(text)
-    previous_texts=list(previous_texts)
-    video=bool(re.search(r'\b(?:videos?|clips?|animations?|animate|anime|animer|films?)\b',value))
-    previous_media=any(visual_words(normalized(old)) or re.search(r'\bvideo\b',old,re.I) for old in previous_texts[:4])
-    if previous_media and re.search(r'\b(?:say|says|speak|speaks|talk|talking|dire|dis|parler|parle|prononce|prononcer)\b',value):video=True
+    value = normalized(text)
+    previous_texts = list(previous_texts)
+    video = bool(re.search(r'\b(?:videos?|clips?|animations?|animate|anime|animer|films?)\b', value))
+    previous_media = any(
+        visual_words(normalized(old)) or re.search(r'\bvideo\b', old, re.I) for old in previous_texts[:4]
+    )
+    if previous_media and re.search(
+        r'\b(?:say|says|speak|speaks|talk|talking|dire|dis|parler|parle|prononce|prononcer)\b', value
+    ):
+        video = True
     if video:
-        sport=('\n[SPORT VOCABULARY]\nUne escrimeuse / un escrimeur pratique l’escrime : female/male fencer, protective wire-mesh fencing mask and fencing jacket. Conserve ce sport ; ne transforme pas ce sujet en criminel, motard ou casque de moto.\n'
-               if re.search(r'(?:\b|[\x27 ])(?:une?|l[ae]?)?\s*escrimeu(?:se|r)s?\b',value) else '')
-        return GUIDANCE+VIDEO_GUIDANCE+sport
+        sport = (
+            '\n[SPORT VOCABULARY]\nUne escrimeuse / un escrimeur pratique l’escrime : female/male fencer, protective wire-mesh fencing mask and fencing jacket. Conserve ce sport ; ne transforme pas ce sujet en criminel, motard ou casque de moto.\n'
+            if re.search(r'(?:\b|[\x27 ])(?:une?|l[ae]?)?\s*escrimeu(?:se|r)s?\b', value)
+            else ''
+        )
+        return GUIDANCE + VIDEO_GUIDANCE + sport
     # A short retry refers only to the immediately preceding human task. Do
     # not resurrect an old portrait after a newer PDF or delivery request.
-    if previous_texts and re.fullmatch(r'\s*(?:please\s+)?(?:try again|retry|reessaie|reessaye|refais(?:[- ]le)?)[.!?\s]*',value):
-        value=normalized(previous_texts[0])
-    if not visual_words(value):return ''
-    if not re.search(r'\b(?:fille|garcon|femme|homme|enfant|bebe|ado\w*|mineur\w*|adulte\w*|girl|boy|woman|man|child\w*|baby|teen\w*|minor\w*|adult\w*|person|years?\s+old|ans)\b',value):return ''
+    if previous_texts and re.fullmatch(
+        r'\s*(?:please\s+)?(?:try again|retry|reessaie|reessaye|refais(?:[- ]le)?)[.!?\s]*', value
+    ):
+        value = normalized(previous_texts[0])
+    if not visual_words(value):
+        return ''
+    if not re.search(
+        r'\b(?:fille|garcon|femme|homme|enfant|bebe|ado\w*|mineur\w*|adulte\w*|girl|boy|woman|man|child\w*|baby|teen\w*|minor\w*|adult\w*|person|years?\s+old|ans)\b',
+        value,
+    ):
+        return ''
     return GUIDANCE

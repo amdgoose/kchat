@@ -1,4 +1,5 @@
 """Per-request model options which must not mutate provider configuration."""
+
 from copy import deepcopy
 
 
@@ -21,9 +22,14 @@ def request_tool_choice_overrides(model_options, base):
         overrides.setdefault("extra_body", {})["thinking_token_budget"] = budget
     if valid_profile:
         extra = overrides.setdefault("extra_body", {})
-        extra.update(temperature=0.7 if profile == "direct" else 0.6,
-                     top_p=0.8 if profile == "direct" else 0.95,
-                     top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0)
+        extra.update(
+            temperature=0.7 if profile == "direct" else 0.6,
+            top_p=0.8 if profile == "direct" else 0.95,
+            top_k=20,
+            min_p=0.0,
+            presence_penalty=0.0,
+            repetition_penalty=1.0,
+        )
         template = extra.setdefault("chat_template_kwargs", {})
         template["enable_thinking"] = profile == "precise"
     return overrides

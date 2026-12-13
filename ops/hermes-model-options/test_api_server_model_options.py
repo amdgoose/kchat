@@ -1,4 +1,5 @@
 """Text-only API turns must preserve sampling and not disable the next turn's tools."""
+
 from gateway.platforms.api_server_model_options import request_tool_choice_overrides
 
 

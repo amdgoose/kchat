@@ -1,4 +1,5 @@
 """Bridge private uploads to the existing image tool's session reference store."""
+
 import hashlib
 import os
 from pathlib import Path

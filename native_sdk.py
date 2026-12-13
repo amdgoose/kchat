@@ -15,7 +15,6 @@ change the requested framework, features, tests or application name.
 import re
 
 
-
 CPP = '''REFERENCE C++17 / MSVC 19.44 / CMAKE 3.28, SANS PROJET NI SOURCE APPLICATIVE
 
 https://cmake.org/cmake/help/v3.28/prop_tgt/OUTPUT_NAME.html
@@ -39,7 +38,6 @@ Sources fournies UTF-8 : ajouter /utf-8 aux cibles MSVC, et UNICODE/_UNICODE pou
 Le clavier est envoye au controle ayant le focus, pas automatiquement au parent : apres un clic sur un bouton, conserver une gestion coherente des touches (accelerateurs, traitement des messages enfants ou focus approprie). Afficher soi-meme la fenetre et fermer normalement via WM_DESTROY/PostQuitMessage(0). La logique de production doit etre appelee par les vrais boutons et par les tests, jamais recopiee dans une simulation de test.
 
 '''
-
 
 
 WIN32 = '''REFERENCE SDK WIN32 x64 (documentation technique, aucun code applicatif fourni)
@@ -75,7 +73,6 @@ Verifier les retours RegisterClassW et CreateWindowExW et signaler immediatement
 '''
 
 
-
 RUST = '''REFERENCE RUST MSVC 1.85.1
 
 Bindings Microsoft de reference : https://github.com/microsoft/windows-rs ; release https://crates.io/crates/windows-sys/0.59.0 .
@@ -89,7 +86,6 @@ Imports : Foundation pour HWND/HINSTANCE/WPARAM/LPARAM/LRESULT/GetLastError ; UI
 Textes : encoder en UTF16 et ajouter zero ; garder le buffer vivant pendant l'appel ; ne jamais caster un pointeur ASCII en PCWSTR. Importer la logique depuis le nom de la bibliotheque Cargo effectivement declaree ; nommer le binaire interne app. Respecter l'edition Rust declaree et mettre les appels unsafe dans un contexte unsafe. Une erreur texte litterale retournee depuis une fonction a plusieurs entrees empruntees utilise &'static str.
 
 '''
-
 
 
 CSHARP = '''REFERENCE .NET 10 / C#
@@ -109,9 +105,6 @@ Publication P/Invoke leger : WinExe net10.0-windows x64 autonome, PublishTrimmed
 Quand l'executable sort avec code 0 sans fenetre, verifier EN PREMIER les codes de retour natifs, l'encodage Unicode, la structure WNDCLASSW et WM_NCCREATE/DefWindowProcW. Une mauvaise inclusion des tests n'est une cause prouvee que si le compilateur/les sources la confirment. Ne pas ajouter un STAThread ou modifier les tests au hasard pour masquer un echec Win32.
 
 '''
-
-
-
 
 
 NWG = '''REFERENCE FRAMEWORK RUST NATIF : native-windows-gui 1.0.13 et native-windows-derive 1.0.5
@@ -135,7 +128,6 @@ Aucun extern Win32, WNDCLASS, procedure de fenetre ou boucle GetMessage manuels 
 Architecture des tests : ecrire la logique metier reelle dans src/lib.rs, l'appeler depuis le gestionnaire du bouton ET depuis les tests. Les tests ne doivent pas reimplementer une copie de cette logique dans tests/. Cargo execute toutes les cibles de tests (bibliotheque, binaire et integration). Le binaire interne reste app et src/main.rs utilise le sous-systeme windows. Ne pas inventer Cargo.lock : le worker resout et fournit le lock des vraies dependances.
 
 '''
-
 
 
 NWG_MANUAL = '''REFERENCE API RUST NATIVE-WINDOWS-GUI 1.0.13 : BUILDERS MANUELS, SANS MACROS DE DERIVATION
@@ -169,31 +161,26 @@ Logique de production : l'ecrire dans src/lib.rs et l'appeler depuis le bouton E
 '''
 
 
-
-
-
-def sdk_reference(profile,source_text=''):
+def sdk_reference(profile, source_text=''):
 
     if profile == 'cpp-cmake':
-
         return WIN32 + '\n' + CPP
 
     if profile == 'rust-cargo':
+        if re.search(r'native[-_]windows[-_]gui', source_text, re.I):
+            if re.search(r'builders manuels|sans macros', source_text, re.I):
+                return NWG_MANUAL
 
-        if re.search(r'native[-_]windows[-_]gui',source_text,re.I):
+            return NWG if re.search(r'native[-_]windows[-_]derive|NwgUi', source_text) else NWG_MANUAL
 
-            if re.search(r'builders manuels|sans macros',source_text,re.I):return NWG_MANUAL
-
-            return NWG if re.search(r'native[-_]windows[-_]derive|NwgUi',source_text) else NWG_MANUAL
-
-        if not re.search(r'windows[-_]sys|extern\s+"system"|standard\s+uniquement|aucune\s+dependance',source_text,re.I):
-
+        if not re.search(
+            r'windows[-_]sys|extern\s+"system"|standard\s+uniquement|aucune\s+dependance', source_text, re.I
+        ):
             return NWG_MANUAL
 
         return WIN32 + '\n' + RUST
 
     if profile == 'csharp-dotnet':
-
         return WIN32 + '\n' + CSHARP
 
     return ''

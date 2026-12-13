@@ -1,4 +1,5 @@
 """Delivery tests use a synthetic ZIP, never claim to compile or launch Windows."""
+
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import hashlib
@@ -44,8 +45,11 @@ class DeliveryTests(unittest.TestCase):
         self.raw = raw.getvalue()
         self.store.artifact_path(self.bid).write_bytes(self.raw)
         with self.store.db() as c:
-            c.execute('''INSERT INTO builds(id,project,revision,state,phase,created,updated,artifact_sha256,artifact_size)
-                VALUES (?,?,1,'succeeded','ready',?,?,?,?)''', (self.bid, self.pid, time.time(), time.time(), hashlib.sha256(self.raw).hexdigest(), len(self.raw)))
+            c.execute(
+                '''INSERT INTO builds(id,project,revision,state,phase,created,updated,artifact_sha256,artifact_size)
+                VALUES (?,?,1,'succeeded','ready',?,?,?,?)''',
+                (self.bid, self.pid, time.time(), time.time(), hashlib.sha256(self.raw).hexdigest(), len(self.raw)),
+            )
 
     @contextmanager
     def db(self):
@@ -70,7 +74,9 @@ class DeliveryTests(unittest.TestCase):
         with self.db() as c:
             node = c.execute('SELECT owner,name,status,parent FROM library WHERE id=?', (f['node'],)).fetchone()
             self.assertEqual(node[:3], ('owner', f['name'], 'application'))
-            self.assertEqual(c.execute('SELECT name FROM library WHERE id=?', (node[3],)).fetchone()[0], 'Applications Windows')
+            self.assertEqual(
+                c.execute('SELECT name FROM library WHERE id=?', (node[3],)).fetchone()[0], 'Applications Windows'
+            )
             message = c.execute('SELECT content,files FROM messages').fetchone()
             self.assertIn('https://kchat.toure.pro/api/files/' + f['id'], message[0])
             self.assertEqual(json.loads(message[1])[0]['id'], f['id'])
@@ -90,28 +96,39 @@ class DeliveryTests(unittest.TestCase):
             self.assertEqual(c.execute('SELECT count(*) FROM files').fetchone()[0], 0)
 
     def test_retract_only_failed_bound_delivery_and_preserve_build_archive(self):
-        f=self.publish(notify=True)
-        with self.assertRaises(ValueError):delivery.retract_failed(self.data,'owner',self.pid,self.bid)
-        other='f'*48;(self.data/'files'/other).write_bytes(b'unrelated user file')
-        with self.db() as c:c.execute('INSERT INTO files VALUES (?,?,?,?,?,?)',(other,'other','unrelated.bin','application/octet-stream',19,time.time()))
-        digest=hashlib.sha256(self.raw).hexdigest()
-        with self.store.db() as c:
-            c.execute("UPDATE builds SET state='failed' WHERE id=?",(self.bid,))
-            c.execute('INSERT INTO native_validation_failures VALUES (?,?,?,?,?)',(self.bid,'owner',digest,'{}',time.time()))
-        result=delivery.retract_failed(self.data,'owner',self.pid,self.bid)
-        self.assertEqual(result['file'],f['id'])
-        self.assertIsNone(delivery.retract_failed(self.data,'owner',self.pid,self.bid))
-        self.assertFalse((self.data/'files'/f['id']).exists())
-        self.assertTrue(self.store.artifact_path(self.bid).exists())
-        self.assertEqual((self.data/'files'/other).read_bytes(),b'unrelated user file')
+        f = self.publish(notify=True)
+        with self.assertRaises(ValueError):
+            delivery.retract_failed(self.data, 'owner', self.pid, self.bid)
+        other = 'f' * 48
+        (self.data / 'files' / other).write_bytes(b'unrelated user file')
         with self.db() as c:
-            self.assertEqual(c.execute('SELECT count(*) FROM files WHERE owner=?',('owner',)).fetchone()[0],0)
-            message=c.execute('SELECT content,files FROM messages').fetchone()
-            self.assertIn('Livrable retiré',message[0]);self.assertEqual(json.loads(message[1]),[])
+            c.execute(
+                'INSERT INTO files VALUES (?,?,?,?,?,?)',
+                (other, 'other', 'unrelated.bin', 'application/octet-stream', 19, time.time()),
+            )
+        digest = hashlib.sha256(self.raw).hexdigest()
+        with self.store.db() as c:
+            c.execute("UPDATE builds SET state='failed' WHERE id=?", (self.bid,))
+            c.execute(
+                'INSERT INTO native_validation_failures VALUES (?,?,?,?,?)',
+                (self.bid, 'owner', digest, '{}', time.time()),
+            )
+        result = delivery.retract_failed(self.data, 'owner', self.pid, self.bid)
+        self.assertEqual(result['file'], f['id'])
+        self.assertIsNone(delivery.retract_failed(self.data, 'owner', self.pid, self.bid))
+        self.assertFalse((self.data / 'files' / f['id']).exists())
+        self.assertTrue(self.store.artifact_path(self.bid).exists())
+        self.assertEqual((self.data / 'files' / other).read_bytes(), b'unrelated user file')
+        with self.db() as c:
+            self.assertEqual(c.execute('SELECT count(*) FROM files WHERE owner=?', ('owner',)).fetchone()[0], 0)
+            message = c.execute('SELECT content,files FROM messages').fetchone()
+            self.assertIn('Livrable retiré', message[0])
+            self.assertEqual(json.loads(message[1]), [])
 
     def test_quota_failure_does_not_delete_the_build(self):
         def reject(*args):
             raise ValueError('quota')
+
         with self.assertRaisesRegex(ValueError, 'quota'):
             delivery.publish(self.data, 'owner', self.pid, self.bid, check_quota=reject)
         self.assertEqual(self.store.download('owner', self.pid, self.bid).read_bytes(), self.raw)
@@ -137,10 +154,17 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(self.store.download('owner', self.pid, self.bid).read_bytes(), self.raw)
 
     def test_download_request_is_resolved_only_for_this_conversation(self):
-        self.assertEqual(delivery.download_command(self.data, 'owner', 'chat', "donnes moi le lien pour télécharger l'application"), {'action': 'status', 'project': self.pid})
+        self.assertEqual(
+            delivery.download_command(self.data, 'owner', 'chat', "donnes moi le lien pour télécharger l'application"),
+            {'action': 'status', 'project': self.pid},
+        )
         self.assertIsNone(delivery.download_command(self.data, 'other', 'chat', "lien télécharger application"))
         self.assertIsNone(delivery.download_command(self.data, 'owner', 'other-chat', "lien télécharger application"))
-        self.assertIsNone(delivery.download_command(self.data, 'owner', 'chat', "modifie l'application puis donne le lien de téléchargement"))
+        self.assertIsNone(
+            delivery.download_command(
+                self.data, 'owner', 'chat', "modifie l'application puis donne le lien de téléchargement"
+            )
+        )
 
     def test_failed_build_is_never_published(self):
         with self.store.db() as c:
