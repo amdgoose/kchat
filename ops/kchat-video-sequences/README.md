@@ -96,3 +96,10 @@ du message humain est prioritaire sur la reformulation du modèle. Le contrôle
 vocal reste aveugle au texte attendu lors de la transcription.
 
 Source snapshots normalize line endings and trailing empty lines; private runtime receipts retain installed byte hashes.
+
+## Sources
+
+Les copies des sources KChat qui accompagnaient cette note ont été retirées : elles
+doublaient les fichiers de la racine du dépôt (ou de `integrations/` et
+`plugins/kchat_account/`). Les versions à jour sont à la racine ; l'instantané
+d'origine reste consultable dans l'historique Git.

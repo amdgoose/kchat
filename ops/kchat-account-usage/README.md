@@ -74,3 +74,10 @@ dans une réponse anglaise. Ce paragraphe opaque faussait le contrôle de langue
 qui correspondent à une pièce réellement jointe, avant l'enregistrement et le
 contrôle du texte final. Les références inconnues, le texte ordinaire et les
 exemples de code sont conservés. Trois contrôles dédiés couvrent cette limite.
+
+## Sources
+
+Les copies des sources KChat qui accompagnaient cette note ont été retirées : elles
+doublaient les fichiers de la racine du dépôt (ou de `integrations/` et
+`plugins/kchat_account/`). Les versions à jour sont à la racine ; l'instantané
+d'origine reste consultable dans l'historique Git.

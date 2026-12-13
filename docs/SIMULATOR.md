@@ -11,9 +11,12 @@ same preference, and storage events synchronize changes from other KChat tabs.
 
 - `static/simulator-engine-v6.js`: pure, dependency-free estimator (browser / CommonJS).
 - `static/simulator-catalog-v6.js`: source-pinned public model catalogue.
-- `static/simulator-locale-data-v6.js`, `static/simulator-locale-v3.js`: local translations.
-- `static/simulator-v6.js`: form validation, filters, SVG charts, JSON import/export, timed demos.
-- `static/simulator.html`, `static/simulator-v6.css`: standalone responsive page.
+- `static/simulator-config-v9.js`: GPU/link transitions and saved-scenario reconciliation.
+- `static/simulator-locale-data-v9.js`, `static/simulator-locale-v3.js`: local translations.
+- `static/simulator-v9.js`: form validation, filters, SVG charts, JSON import/export, timed demos.
+- `static/simulator.html`, `static/simulator-v8.css`: standalone responsive page.
+- `qa/simulator-baselines/`: earlier engines, catalogues and the V7 measurement assets,
+  kept only as regression baselines for the Node tests. They are not served or deployed.
 - `static/simulator-nav.css`: scoped addition to the existing chat header.
 - `test_simulator.cjs`: `node --test test_simulator.cjs` (53 tests).
 - `qa/build_simulator_catalog.py`: regenerate the catalogue from the public source
@@ -299,8 +302,8 @@ be changed explicitly by the user. Both measurement input fields are synchronize
 and persist/export with the ordinary simulator configuration.
 
 The previous fixed KChat benchmark tables and their automatic speed-demo
-substitution have been removed from the live simulator. Historical V7 assets and
-the [measurement audit](SIMULATOR-PERF-AUDIT-20261201.md) remain available for
+substitution have been removed from the live simulator. Historical V7 assets (now in
+`qa/simulator-baselines/`) and the [measurement audit](SIMULATOR-PERF-AUDIT-20261201.md) remain available for
 reproducibility; they are not loaded, fitted or used by the V8 prediction UI.
 No numerical formulas, generic efficiencies, hardware presets or architecture
 profiles were retuned for this UI correction.
